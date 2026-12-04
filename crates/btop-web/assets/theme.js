@@ -88,10 +88,12 @@
   // ACC-VIEW-40-GADGETS: hidden panels, panel sizes and panel order, stored
   // beside the theme as
   // {"v":1,"off":[ids],"size":{id:"s"|"l"},"order":[ids in page order]}. The
-  // page's data-panel ids and the server's PANELS registry match this map; a
-  // panel's band follows its place in order, three panels in bands 1-3 and one
-  // in band 4. ACC-LAYOUT-157 sets the default order, ACC-LAYOUT-158 stores a
-  // drag swap in it, and ACC-LAYOUT-159 clears it with the rest.
+  // page's data-panel ids and the server's PANELS registry match this map.
+  // ACC-LAYOUT-157 sets the default order, ACC-LAYOUT-158 stores a drag move
+  // in it, and ACC-LAYOUT-159 clears it with the rest.
+  // ACC-LAYOUT-232-PROC-WIDE: the process panel keeps a band of its own, so it
+  // spans the page width wherever its place in order puts it; the other nine
+  // panels fill the three remaining bands three each.
   var LAYOUT_KEY = "btop-web-layout";
   var PANELS = {
     "cpu-stat": 1,
@@ -117,7 +119,6 @@
     "storage",
     "proc"
   ];
-  var BAND_SIZES = [3, 3, 3, 1];
   var FACTORS = { s: 0.75, m: 1, l: 1.5 };
 
   function defaultLayout() {
@@ -167,37 +168,58 @@
     write(LAYOUT_KEY, JSON.stringify(layout));
   }
 
+  // ACC-LAYOUT-232-PROC-WIDE: the process panel's index i in the order picks
+  // the band position that holds it, b = min(floor(i / 3), 3); it is alone
+  // there and that band is labelled 4. The other nine fill bands 1-3 three
+  // each, in order, so an other panel's band is its place among them.
   function bandOf(id, order) {
+    if (id === "proc") return 4;
     var index = order.indexOf(id);
     if (index === -1) return PANELS[id];
-    var seen = 0;
-    for (var band = 0; band < BAND_SIZES.length; band += 1) {
-      seen += BAND_SIZES[band];
-      if (index < seen) return band + 1;
-    }
-    return PANELS[id];
+    var proc = order.indexOf("proc");
+    if (proc !== -1 && index > proc) index -= 1;
+    return Math.floor(index / 3) + 1;
   }
 
-  // ACC-LAYOUT-158: move each panel into its slot. The slot carries the width
-  // weight (app.css), so a panel keeps its content, size factor and controls
-  // and takes the width of the place it lands in. Runs only once the body is
-  // parsed; theme.js also runs from <head>, where there are no bands yet.
+  // ACC-LAYOUT-158: move each panel into its slot. ACC-LAYOUT-232-PROC-WIDE:
+  // the process panel alone takes the band position its index i picks,
+  // b = min(floor(i / 3), 3), and its band is labelled 4 (the tall share and
+  // the full-width slot); the other nine fill the remaining three bands three
+  // each and those bands take 1, 2 and 3 in visual order. The slot carries the
+  // width weight (app.css), so a panel keeps its content, size factor and
+  // controls and takes the width of the place it lands in. Runs only once the
+  // body is parsed; theme.js also runs from <head>, where there are no bands.
   function applyOrder(order) {
     var bands = document.querySelectorAll(".band");
     if (bands.length === 0) return;
-    var counts = [];
-    var index;
-    for (index = 0; index < bands.length; index += 1) counts.push(bands[index].children.length);
-    var position = 0;
-    for (index = 0; index < bands.length; index += 1) {
-      for (var slot = 0; slot < counts[index] && position < order.length; slot += 1) {
-        var panel = document.querySelector('[data-panel="' + order[position] + '"]');
-        position += 1;
+    var proc = order.indexOf("proc");
+    if (proc === -1) return;
+    var home = Math.min(Math.floor(proc / 3), bands.length - 1);
+    var others = order.slice(0, proc).concat(order.slice(proc + 1));
+    var rest = 0;
+    var label = 1;
+    for (var index = 0; index < bands.length; index += 1) {
+      var band = index === home ? 4 : label;
+      var group;
+      if (index === home) {
+        group = ["proc"];
+      } else {
+        group = others.slice(rest, rest + 3);
+        rest += 3;
+        label += 1;
+      }
+      if (bands[index].getAttribute("data-band") !== String(band)) {
+        bands[index].setAttribute("data-band", String(band));
+      }
+      for (var slot = 0; slot < group.length; slot += 1) {
+        var panel = document.querySelector('[data-panel="' + group[slot] + '"]');
         if (!panel) continue;
         if (panel.getAttribute("data-slot") !== String(slot + 1)) {
           panel.setAttribute("data-slot", String(slot + 1));
         }
-        panel.setAttribute("data-band", String(index + 1));
+        if (panel.getAttribute("data-band") !== String(band)) {
+          panel.setAttribute("data-band", String(band));
+        }
         if (bands[index].children[slot] !== panel) {
           bands[index].insertBefore(panel, bands[index].children[slot] || null);
         }
@@ -210,6 +232,13 @@
     var sizes = [];
     var bands = { 1: 0, 2: 0, 3: 0, 4: 0 };
     var order = readOrder(layout.order);
+    // The stored order is the page order: the drag splices at a flat index
+    // while the process band takes floor(i / 3), so canonicalize before both.
+    var proc = order.indexOf("proc");
+    var others = order.slice(0, proc).concat(order.slice(proc + 1));
+    var home = Math.floor(proc / 3);
+    order = others.slice(0, 3 * home).concat("proc", others.slice(3 * home));
+    layout.order = order;
     Object.keys(PANELS).forEach(function (id) {
       var band = bandOf(id, order);
       var size = layout.size[id] || "m";

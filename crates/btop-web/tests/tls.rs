@@ -198,14 +198,16 @@ async fn an_agent_answers_tls_13_and_refuses_a_tls_12_handshake() {
     // A TLS 1.2-only client: the server's version list holds TLS 1.3 alone,
     // so the handshake fails before any request.
     let verifier = Arc::new(tls::PinVerifier::new(Some(&agent.fingerprint)));
-    let config = rustls::ClientConfig::builder_with_provider(Arc::new(
-        rustls::crypto::ring::default_provider(),
-    ))
-    .with_protocol_versions(&[&rustls::version::TLS12])
-    .expect("TLS 1.2 configuration")
-    .dangerous()
-    .with_custom_certificate_verifier(verifier)
-    .with_no_client_auth();
+    // ring is deliberate: it has no post-quantum algorithms, but aws-lc-rs
+    // carries OpenSSL-derived files the licence policy does not admit.
+    #[allow(deprecated)]
+    let provider = rustls::crypto::ring::default_provider();
+    let config = rustls::ClientConfig::builder_with_provider(Arc::new(provider))
+        .with_protocol_versions(&[&rustls::version::TLS12])
+        .expect("TLS 1.2 configuration")
+        .dangerous()
+        .with_custom_certificate_verifier(verifier)
+        .with_no_client_auth();
     let result = tls_connect(Arc::new(config), agent.addr).await;
     assert!(
         result.is_err(),

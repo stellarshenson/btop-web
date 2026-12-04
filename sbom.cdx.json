@@ -61,8 +61,8 @@
     {
       "type": "library",
       "name": "anyhow",
-      "version": "1.0.104",
-      "purl": "pkg:cargo/anyhow@1.0.104",
+      "version": "1.0.105",
+      "purl": "pkg:cargo/anyhow@1.0.105",
       "licenses": [
         {
           "expression": "MIT OR Apache-2.0"
@@ -162,8 +162,8 @@
     {
       "type": "library",
       "name": "async-compression",
-      "version": "0.4.52",
-      "purl": "pkg:cargo/async-compression@0.4.52",
+      "version": "0.4.54",
+      "purl": "pkg:cargo/async-compression@0.4.54",
       "licenses": [
         {
           "expression": "MIT OR Apache-2.0"
@@ -337,8 +337,8 @@
     {
       "type": "application",
       "name": "btop-web",
-      "version": "1.0.7",
-      "purl": "pkg:cargo/btop-web@1.0.7",
+      "version": "1.0.8",
+      "purl": "pkg:cargo/btop-web@1.0.8",
       "licenses": [
         {
           "license": {
@@ -361,8 +361,8 @@
     {
       "type": "library",
       "name": "bytes",
-      "version": "1.12.1",
-      "purl": "pkg:cargo/bytes@1.12.1",
+      "version": "1.12.2",
+      "purl": "pkg:cargo/bytes@1.12.2",
       "licenses": [
         {
           "license": {
@@ -385,8 +385,8 @@
     {
       "type": "library",
       "name": "cc",
-      "version": "1.11.1",
-      "purl": "pkg:cargo/cc@1.11.1",
+      "version": "1.12.0",
+      "purl": "pkg:cargo/cc@1.12.0",
       "licenses": [
         {
           "expression": "MIT OR Apache-2.0"
@@ -466,8 +466,8 @@
     {
       "type": "library",
       "name": "compression-codecs",
-      "version": "0.4.47",
-      "purl": "pkg:cargo/compression-codecs@0.4.47",
+      "version": "0.4.49",
+      "purl": "pkg:cargo/compression-codecs@0.4.49",
       "licenses": [
         {
           "expression": "MIT OR Apache-2.0"
@@ -521,8 +521,8 @@
     {
       "type": "library",
       "name": "crc32fast",
-      "version": "1.5.5",
-      "purl": "pkg:cargo/crc32fast@1.5.5",
+      "version": "1.5.6",
+      "purl": "pkg:cargo/crc32fast@1.5.6",
       "licenses": [
         {
           "expression": "MIT OR Apache-2.0"
@@ -707,8 +707,8 @@
     {
       "type": "library",
       "name": "find-msvc-tools",
-      "version": "0.1.15",
-      "purl": "pkg:cargo/find-msvc-tools@0.1.15",
+      "version": "0.1.16",
+      "purl": "pkg:cargo/find-msvc-tools@0.1.16",
       "licenses": [
         {
           "expression": "MIT OR Apache-2.0"
@@ -740,8 +740,8 @@
     {
       "type": "library",
       "name": "form_urlencoded",
-      "version": "1.2.2",
-      "purl": "pkg:cargo/form_urlencoded@1.2.2",
+      "version": "1.2.3",
+      "purl": "pkg:cargo/form_urlencoded@1.2.3",
       "licenses": [
         {
           "expression": "MIT OR Apache-2.0"
@@ -861,8 +861,8 @@
     {
       "type": "library",
       "name": "http",
-      "version": "1.5.0",
-      "purl": "pkg:cargo/http@1.5.0",
+      "version": "1.6.0",
+      "purl": "pkg:cargo/http@1.6.0",
       "licenses": [
         {
           "expression": "MIT OR Apache-2.0"
@@ -931,8 +931,8 @@
     {
       "type": "library",
       "name": "hyper",
-      "version": "1.12.0",
-      "purl": "pkg:cargo/hyper@1.12.0",
+      "version": "1.13.0",
+      "purl": "pkg:cargo/hyper@1.13.0",
       "licenses": [
         {
           "license": {
@@ -1187,8 +1187,8 @@
     {
       "type": "library",
       "name": "mio",
-      "version": "1.2.4",
-      "purl": "pkg:cargo/mio@1.2.4",
+      "version": "1.2.5",
+      "purl": "pkg:cargo/mio@1.2.5",
       "licenses": [
         {
           "license": {
@@ -1200,8 +1200,8 @@
     {
       "type": "library",
       "name": "nix",
-      "version": "0.31.3",
-      "purl": "pkg:cargo/nix@0.31.3",
+      "version": "0.32.0",
+      "purl": "pkg:cargo/nix@0.32.0",
       "licenses": [
         {
           "license": {
@@ -1428,8 +1428,8 @@
     {
       "type": "library",
       "name": "pin-project-lite",
-      "version": "0.2.17",
-      "purl": "pkg:cargo/pin-project-lite@0.2.17",
+      "version": "0.2.19",
+      "purl": "pkg:cargo/pin-project-lite@0.2.19",
       "licenses": [
         {
           "expression": "Apache-2.0 OR MIT"
@@ -1562,8 +1562,8 @@
     {
       "type": "library",
       "name": "regex",
-      "version": "1.13.1",
-      "purl": "pkg:cargo/regex@1.13.1",
+      "version": "1.13.2",
+      "purl": "pkg:cargo/regex@1.13.2",
       "licenses": [
         {
           "expression": "MIT OR Apache-2.0"
@@ -1573,8 +1573,8 @@
     {
       "type": "library",
       "name": "regex-automata",
-      "version": "0.4.18",
-      "purl": "pkg:cargo/regex-automata@0.4.18",
+      "version": "0.4.19",
+      "purl": "pkg:cargo/regex-automata@0.4.19",
       "licenses": [
         {
           "expression": "MIT OR Apache-2.0"
@@ -1584,8 +1584,8 @@
     {
       "type": "library",
       "name": "regex-syntax",
-      "version": "0.8.11",
-      "purl": "pkg:cargo/regex-syntax@0.8.11",
+      "version": "0.8.12",
+      "purl": "pkg:cargo/regex-syntax@0.8.12",
       "licenses": [
         {
           "expression": "MIT OR Apache-2.0"
@@ -1711,8 +1711,8 @@
     {
       "type": "library",
       "name": "rustls",
-      "version": "0.23.46",
-      "purl": "pkg:cargo/rustls@0.23.46",
+      "version": "0.23.48",
+      "purl": "pkg:cargo/rustls@0.23.48",
       "licenses": [
         {
           "expression": "Apache-2.0 OR ISC OR MIT"
@@ -1867,8 +1867,8 @@
     {
       "type": "library",
       "name": "sha2",
-      "version": "0.11.1",
-      "purl": "pkg:cargo/sha2@0.11.1",
+      "version": "0.11.3",
+      "purl": "pkg:cargo/sha2@0.11.3",
       "licenses": [
         {
           "expression": "MIT OR Apache-2.0"
@@ -1950,8 +1950,8 @@
     {
       "type": "library",
       "name": "smallvec",
-      "version": "1.16.5",
-      "purl": "pkg:cargo/smallvec@1.16.5",
+      "version": "1.16.6",
+      "purl": "pkg:cargo/smallvec@1.16.6",
       "licenses": [
         {
           "expression": "MIT OR Apache-2.0"
@@ -2428,8 +2428,8 @@
     {
       "type": "library",
       "name": "walkdir",
-      "version": "2.5.0",
-      "purl": "pkg:cargo/walkdir@2.5.0",
+      "version": "2.5.1",
+      "purl": "pkg:cargo/walkdir@2.5.1",
       "licenses": [
         {
           "expression": "Unlicense OR MIT"
@@ -2709,8 +2709,8 @@
     {
       "type": "library",
       "name": "zeroize",
-      "version": "1.9.1",
-      "purl": "pkg:cargo/zeroize@1.9.1",
+      "version": "1.9.2",
+      "purl": "pkg:cargo/zeroize@1.9.2",
       "licenses": [
         {
           "expression": "Apache-2.0 OR MIT"
@@ -2720,8 +2720,8 @@
     {
       "type": "library",
       "name": "zlib-rs",
-      "version": "0.6.8",
-      "purl": "pkg:cargo/zlib-rs@0.6.8",
+      "version": "0.6.9",
+      "purl": "pkg:cargo/zlib-rs@0.6.9",
       "licenses": [
         {
           "license": {

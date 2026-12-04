@@ -440,6 +440,18 @@ The README explains the product and shows both themes
   - test-tags: MANUAL
   - log: 2026-11-06T13:38:46Z @kj added
   - log: 2026-11-06T15:12:06Z @kj closed
+- [x] `ACC-DOCS-233-VERSION-BADGE` **README version badge is live** - MEDIUM; the version badge at the top of README.md shows the crates.io version and links the crates.io page, so a release does not edit it
+  - evidence: README line 4 is the live crates.io version badge linked to crates.io/crates/btop-web; grep 1.0.7 README.md matches only the Docker image line; RELEASE.md carries no badge instruction and was not edited; review round 3 SHIP; make ci 432 passed
+  - test: grep README.md and RELEASE.md: the version badge is the crates.io badge and no release step edits a badge
+  - test-tags: MANUAL
+  - log: 2026-12-04T02:08:23Z @kj added
+  - log: 2026-12-04T04:36:00Z @kj closed: verified by the README diff and the release checklist
+- [x] `ACC-DOCS-234-BADGES-LINKED` **README badges link their targets** - LOW; every badge at the top of README.md is a link to the page it describes
+  - evidence: 7/7 top-block badges are image-inside-link: Actions workflow, crates.io version, crates.io downloads, LICENSE, rust-toolchain.toml, kolomolo.com, PayPal; the badge image count is unchanged at 7; review round 3 SHIP; make ci 432 passed
+  - test: read the README badge block: each image badge is wrapped in a link
+  - test-tags: MANUAL
+  - log: 2026-12-04T02:08:23Z @kj added
+  - log: 2026-12-04T04:36:00Z @kj closed: verified badge by badge
 
 ## Safety and controls `SAFE`
 
@@ -1635,6 +1647,12 @@ Page fit, density and responsive behaviour across viewport sizes
   - test-tags: FUNCTIONAL
   - log: 2026-11-06T16:13:01Z @kj added
   - log: 2026-11-06T17:07:12Z @kj closed
+- [x] `ACC-LAYOUT-232-PROC-WIDE` **Process list keeps its width when moved** - HIGH; the process panel spans the page width wherever it is dragged, and the panels it displaces reflow around it instead of the process list narrowing to a slot
+  - evidence: wf_5a363812-617: #p-proc measured 1424 px = its band = the cpu-stat band at 1440x900 in default, first, cores and touch positions, 1011.5 px at 1024x768, bands 1/3/3/3, reload and Escape kept it; review round 3 SHIP; make ci 432 passed, make test-client 4/4
+  - test: drag the Processes header to the first place: #p-proc spans the page width, the other panels reflow around it, and a reload keeps it
+  - test-tags: FUNCTIONAL
+  - log: 2026-12-04T02:08:22Z @kj added
+  - log: 2026-12-04T04:35:59Z @kj closed: verified in the browser and by the review
 
 ## Design and presentation `DESIGN`
 

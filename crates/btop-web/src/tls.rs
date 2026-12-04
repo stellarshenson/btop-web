@@ -308,6 +308,16 @@ fn read_key(
         .with_context(|| format!("cannot parse TLS key from {}", source.describe()))
 }
 
+/// The ring provider. rustls deprecates ring's constructor because ring has no
+/// post-quantum algorithms; the project keeps ring because aws-lc-rs carries
+/// OpenSSL-derived files the licence policy does not admit. Remove the allow
+/// when rustls offers a non-deprecated ring constructor or the project changes
+/// provider.
+#[allow(deprecated)]
+fn ring_provider() -> rustls::crypto::CryptoProvider {
+    rustls::crypto::ring::default_provider()
+}
+
 /// The TLS listener's configuration: TLS 1.3 alone through ring, with
 /// `http/1.1` as the only ALPN protocol. A TLS 1.2 hello is not answered with
 /// a version it can use, so there is no downgrade path.
@@ -315,7 +325,7 @@ pub fn server_config(
     certs: Vec<CertificateDer<'static>>,
     key: PrivateKeyDer<'static>,
 ) -> Result<Arc<ServerConfig>> {
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(ring_provider());
     let mut config = ServerConfig::builder_with_provider(provider)
         .with_protocol_versions(&[&rustls::version::TLS13])
         .context("rustls TLS 1.3 configuration")?
@@ -330,7 +340,7 @@ pub fn server_config(
 /// that pins the end-entity fingerprint. The verifier is returned beside the
 /// configuration because it records the fingerprint the server presented.
 pub fn client_config(pin: Option<&str>) -> Result<(Arc<ClientConfig>, Arc<PinVerifier>)> {
-    let provider = rustls::crypto::ring::default_provider();
+    let provider = ring_provider();
     let verifier = Arc::new(PinVerifier::new(pin));
     let mut config = ClientConfig::builder_with_provider(Arc::new(provider))
         .with_protocol_versions(&[&rustls::version::TLS13])
@@ -475,7 +485,7 @@ impl PinVerifier {
         Self {
             expected: pin.map(str::to_string),
             presented: Mutex::new(None),
-            algorithms: rustls::crypto::ring::default_provider().signature_verification_algorithms,
+            algorithms: ring_provider().signature_verification_algorithms,
         }
     }
 

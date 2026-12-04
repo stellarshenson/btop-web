@@ -172,7 +172,10 @@
   --lh-val: calc(var(--lg-v) * 1.1);
   --lh-meta: calc(var(--fs-9) * 1.25);
   /* ACC-LAYOUT-157: the band shares follow the panels that moved, so Cores
-     keeps the height the network had and Network keeps the cores' */
+     keeps the height the network had and Network keeps the cores'.
+     ACC-LAYOUT-232-PROC-WIDE: the band holding the process panel is always
+     labelled 4 and takes the tall share, wherever its place puts it; the
+     other three bands take 1-3 in visual order */
   --share-1: 116;
   --share-2: 190;
   --share-3: 214;
@@ -841,7 +844,11 @@ select.opt option {
    by app.js), the other keeps its 5 or 4, so storage keeps its width there
    too. A panel takes the width of the
    slot it lands in and keeps its own content, size factor and controls; app.js
-   renumbers data-slot after a drag and theme.js applies the stored order. */
+   renumbers data-slot after a drag and theme.js applies the stored order.
+   ACC-LAYOUT-232-PROC-WIDE: the process panel sits alone in the band labelled
+   4 and takes its full-width 12 slot wherever the order puts that band; the
+   other three bands take 1-3 in visual order, so the panel behind a moved one
+   reflows into a slot of the band it joins. */
 .band[data-band="1"] > .panel {
   --w: 4;
 }
@@ -3742,7 +3749,10 @@ select.opt {
     display: none;
   }
 
-  .band[data-band="4"] {
+  /* ACC-LAYOUT-232-PROC-WIDE: the outer band is a column of its own whichever
+     label it carries, so a moved process band inside .tele leaves both
+     columns equal instead of the share-carrying band taking the page */
+  .page > .band {
     flex: 1 1 0;
     min-width: 0;
   }

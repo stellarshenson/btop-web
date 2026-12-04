@@ -2728,7 +2728,24 @@
       if (under && under !== drag.under) {
         var order = layout.order.slice();
         order.splice(order.indexOf(drag.id), 1);
-        order.splice(layout.order.indexOf(under.getAttribute("data-panel")), 0, drag.id);
+        // The process panel is a band, not a slot: reorder the nine around it.
+        var procAt = layout.order.indexOf("proc");
+        var home = Math.floor(procAt / 3);
+        var underId = under.getAttribute("data-panel");
+        var at;
+        if (drag.id === "proc") {
+          var bands = document.querySelectorAll(".band");
+          at = 3 * Array.prototype.indexOf.call(bands, under.parentElement);
+        } else if (underId === "proc") {
+          at = 3 * home;
+        } else {
+          var underAt = layout.order.indexOf(underId);
+          at = underAt - (underAt > procAt ? 1 : 0);
+        }
+        var rest = order.filter(function (id) { return id !== "proc"; });
+        rest.splice(at, 0, drag.id);
+        order = drag.id === "proc" ? rest
+          : rest.slice(0, 3 * home).concat("proc", rest.slice(3 * home));
         showOrder(order);
         // A panel the shift brings under a still pointer is not entered, so
         // two panels of unequal width cannot trade places on every move.

@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.0.8] - 2026-12-04
+
+### Changed
+
+- The process panel keeps the page width wherever it is dragged and the panels it displaces reflow around it; the README version badge is the live crates.io badge and every badge links its target
+
+### Fixed
+
+- A process-panel drop lands in the band under the pointer; a drop of another panel across the process band no longer moves the process band, because the stored order is canonicalized to the page order
+
 ## [1.0.7] - 2026-11-13
 
 ### Changed
