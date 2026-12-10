@@ -27,7 +27,7 @@ jobs:
         with:
           persist-credentials: false
       # Same channel as rust-toolchain.toml. The tag pins it: @master needs a toolchain input.
-      - uses: dtolnay/rust-toolchain@263313d2989f864a2b8613f97277288638e7d8f8 # 1.99.1
+      - uses: dtolnay/rust-toolchain@d7828c2ed39c218db364800868e9ed9d0a58324c # 1.99.1
         with:
           components: rustfmt, clippy, llvm-tools-preview
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2

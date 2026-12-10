@@ -411,7 +411,13 @@ impl Palette {
         // surface, one small step off it so the box separates without a new
         // palette entry, moving away from the accent so the border keeps its
         // floor on both; the text tones are clamped against the new fill.
-        let tip_surface = step_off(surface, surface, accent, TIP_CONTRAST);
+        let tip_surface = step_off(
+            surface,
+            surface,
+            accent,
+            TIP_CONTRAST,
+            StepPreference::MostContrast,
+        );
         // The accent is already 3:1 on the panel; on a near-white panel the
         // fill can only step darker, which costs some of that, so the border
         // is the accent moved back to the floor on the fill.
@@ -423,12 +429,20 @@ impl Palette {
             TEXT_CONTRAST,
         );
         let zebra = blend(surface, away, ZEBRA_TINT);
-        // ACC-VIEW-198-ROW-HOVER: the hovered row is one step off the plain and
-        // the zebra row, on the side that leaves the text the most contrast. A
-        // surface too near black or white has room only toward the text, and
-        // a token at its floor on the surface cannot keep it there, so that
-        // cell takes the tooltip's strong line, which holds in every variant.
-        let row_hover = step_off(surface, zebra, text, ROW_HOVER_CONTRAST);
+        // ACC-VIEW-198-ROW-HOVER / ACC-VIEW-235-ROW-HIGHLIGHT: the hovered row
+        // and the row whose popup is open share one step off the plain and the
+        // zebra row, towards the text colour: lighter on a dark surface, darker
+        // on a light one. A pure black or pure white surface has room in one
+        // direction only. A token at its floor on the surface cannot keep it
+        // there, so that cell takes the tooltip's strong line, which holds in
+        // every variant.
+        let row_hover = step_off(
+            surface,
+            zebra,
+            text,
+            ROW_HOVER_CONTRAST,
+            StepPreference::LeastContrast,
+        );
         let on_row_hover = |token: Rgb| {
             if contrast_ratio(token, row_hover) >= TEXT_CONTRAST {
                 token
@@ -868,12 +882,22 @@ fn dim_towards(rgb: Rgb, background: Rgb, ratio: f64) -> Rgb {
     best
 }
 
+/// Which direction `step_off` prefers when both reach the ratio: an overlay
+/// steps away from `keep` for the most contrast, the row highlight steps
+/// towards it for the least.
+#[derive(Clone, Copy)]
+enum StepPreference {
+    MostContrast,
+    LeastContrast,
+}
+
 /// The smallest blend of `background` towards black or white that reaches
-/// `ratio` against it and against `also`, in whichever direction leaves `keep`
-/// the most contrast on the result. A pure black or pure white background has
-/// room in one direction only.
+/// `ratio` against it and against `also`. Both directions are tried; when both
+/// reach the ratio, `prefer` picks the one that leaves `keep` the most or the
+/// least contrast. A pure black or pure white background has room in one
+/// direction only.
 // Own search, as ensure_contrast: the crate measures a ratio, it does not solve for one.
-fn step_off(background: Rgb, also: Rgb, keep: Rgb, ratio: f64) -> Rgb {
+fn step_off(background: Rgb, also: Rgb, keep: Rgb, ratio: f64, prefer: StepPreference) -> Rgb {
     let mut best: Option<Rgb> = None;
     for target in [[0, 0, 0], [255, 255, 255]] {
         let step = (1..=255u16).find(|step| {
@@ -886,7 +910,14 @@ fn step_off(background: Rgb, also: Rgb, keep: Rgb, ratio: f64) -> Rgb {
         let candidate = blend(background, target, f64::from(step) / 255.0);
         let better = match best {
             None => true,
-            Some(current) => contrast_ratio(keep, candidate) > contrast_ratio(keep, current),
+            Some(current) => match prefer {
+                StepPreference::MostContrast => {
+                    contrast_ratio(keep, candidate) > contrast_ratio(keep, current)
+                }
+                StepPreference::LeastContrast => {
+                    contrast_ratio(keep, candidate) < contrast_ratio(keep, current)
+                }
+            },
         };
         if better {
             best = Some(candidate);

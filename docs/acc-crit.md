@@ -1560,6 +1560,14 @@ What the panels render and how unavailable values are drawn
   - log: 2026-11-12T21:39:13Z @kj amended text "every number on the page runs the CONFIG number-change effect, not only the large stat values: network rate, top and total figures, footers, table cells and axis labels included" -> "every number host on the page runs the CONFIG number-change effect, not only the large stat values: network rate, top and total figures, footers, table cells, the gauge centre readouts and the process count; aria-hidden scale tick labels stay static"
   - log: 2026-11-12T21:40:34Z @kj closed: implemented (unreleased)
   - log: 2026-11-12T21:40:37Z @kj final review: AST graph only, ponytail rows fed to a three-lens adversarial panel, round 3 SHIP
+- [x] `ACC-VIEW-235-ROW-HIGHLIGHT` **Process row highlight, one colour for hover and selection** - MEDIUM; Hovered and selected (popup-open) process rows share one highlight: one step lighter on dark themes, one step darker on light, at least 1.25:1 against plain and zebra rows; text keeps 4.5:1 on it.
+  - evidence: make ci 432 passed, 5 ignored; headless browser dark #373b40 1.2614:1 vs surface and 1.2786:1 vs zebra (lighter), light #e4e4e4 1.2715:1 (darker), open-popup row paints the same tokens in both modes; adversarial review wf_42dc454b-8bb round 1 SHIP; theme test asserts the direction
+  - test: theme contrast test checks the direction and the 1.25:1 floor in every pair; browser check of a hovered row and an open-popup row in dark and light
+  - test-tags: UNIT, FUNCTIONAL, MANUAL
+  - mechanism: 2026-12-09T20:47:58Z @kj theme.rs derives row-hover toward the text colour; app.js marks the popup row; app.css paints both states from --row-hover and its text tokens
+  - log: 2026-12-09T20:47:58Z @kj added
+  - log: 2026-12-10T05:23:55Z @kj owner chose the dimmed strip: the row's own paint holds 1.25:1 against plain and zebra rows and 4.5:1 text; the popup scrim dims the table per ACC-VIEW-199; adversarial review wf_42dc454b-8bb round 1 SHIP
+  - log: 2026-12-10T05:23:55Z @kj closed
 
 ## Layout and density `LAYOUT`
 

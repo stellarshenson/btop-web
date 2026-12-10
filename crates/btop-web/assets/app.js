@@ -3487,6 +3487,9 @@
       return !p.shown;
     })).forEach(function (p) {
       var row = p.row;
+      // ACC-VIEW-235-ROW-HIGHLIGHT: the popup's row keeps the hover step through
+      // a filter, a fold, a sort and a frame that replaces its row element.
+      row.classList.toggle("proc-open", p.pid === detailPid);
       if (row.hidden === p.shown) row.hidden = !p.shown;
       // The server graphs a top-level row's subtree only, so a deeper collapsed row is marked to show no graph.
       var collapsed = !p.collapsed ? null : p.parent === null || p.parent.pid === 1 ? "" : "deep";
@@ -3689,8 +3692,19 @@
       });
   }
 
+  // ACC-VIEW-235-ROW-HIGHLIGHT: the row whose popup is open paints the same
+  // step as a hovered row; close clears it.
+  function markDetailRow() {
+    var body = procWrap ? procWrap.querySelector("tbody") : null;
+    if (!body) return;
+    Array.prototype.forEach.call(body.rows, function (row) {
+      row.classList.toggle("proc-open", detailPid !== null && row._p && row._p.pid === detailPid);
+    });
+  }
+
   function openDetail(p) {
     detailPid = p.pid;
+    markDetailRow();
     detailBusy = false;
     detailAnchor = passZeros.length ? Math.min.apply(null, passZeros) : null;
     document.getElementById("proc-detail-title").textContent = "PID " + p.pid + " " + p.texts[1];
@@ -3707,6 +3721,7 @@
 
   function closeDetail() {
     detailPid = null;
+    markDetailRow();
     detail.hidden = true;
     syncScrim();
     detailBody.textContent = "";

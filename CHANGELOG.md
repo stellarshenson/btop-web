@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.0.9] - 2026-12-10
+
+### Changed
+
+- The process row highlight is one step lighter on dark themes and one step darker on light, shared by the hovered row and the row whose popup is open (ACC-VIEW-235)
+
 ## [1.0.8] - 2026-12-04
 
 ### Changed

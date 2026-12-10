@@ -268,6 +268,20 @@ fn text_on_tinted_layers_reaches_4_5_to_1() {
                     hex(colors[row])
                 );
             }
+            // ACC-VIEW-235-ROW-HIGHLIGHT: the one highlight steps towards the
+            // text colour, so it is lighter than the surface on a dark theme
+            // and darker on a light one. Contrast with black rises with
+            // luminance, so it measures the direction.
+            let black = [0, 0, 0];
+            let (hover_black, surface_black) = (contrast(hover, black), contrast(surface, black));
+            assert_eq!(
+                hover_black > surface_black,
+                mode == "dark",
+                "{} {mode}: row-hover {} does not step towards the text from surface {}",
+                pair.id,
+                hex(hover),
+                hex(surface)
+            );
             for (cell, token) in [
                 ("row-hover-text", "text"),
                 ("row-hover-muted", "muted"),

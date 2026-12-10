@@ -23,7 +23,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       # Same channel as rust-toolchain.toml. The tag pins it: @master needs a toolchain input.
-      - uses: dtolnay/rust-toolchain@263313d2989f864a2b8613f97277288638e7d8f8 # 1.99.1
+      - uses: dtolnay/rust-toolchain@d7828c2ed39c218db364800868e9ed9d0a58324c # 1.99.1
       - uses: release-plz/action@f67a7e724bdad4a0f6875f186060a0ca2770d76c # v0.5.147
         with:
           command: release-pr
@@ -43,7 +43,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       # Same channel as rust-toolchain.toml. The tag pins it: @master needs a toolchain input.
-      - uses: dtolnay/rust-toolchain@263313d2989f864a2b8613f97277288638e7d8f8 # 1.99.1
+      - uses: dtolnay/rust-toolchain@d7828c2ed39c218db364800868e9ed9d0a58324c # 1.99.1
       - uses: release-plz/action@f67a7e724bdad4a0f6875f186060a0ca2770d76c # v0.5.147
         with:
           command: release

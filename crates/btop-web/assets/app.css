@@ -2624,28 +2624,37 @@ select.opt.cfg-in:where(:not(:disabled)) {
    it holds 4.5:1 on the step and the tooltip's strong line where it cannot; the
    connector rules stay --muted, a graphic at 3:1. The row and its cells both
    paint the step: one layer leaves a visible hairline at a fractional cell edge
-   at a device scale of 1.75, and the second layer covers it */
+   at a device scale of 1.75, and the second layer covers it.
+   ACC-VIEW-235-ROW-HIGHLIGHT: the row whose popup is open paints the same
+   tokens, so the hovered row and the open row share one highlight */
+.ptable tbody tr.proc-open,
+.ptable tbody tr.proc-open td,
 .ptable tbody tr:hover,
 .ptable tbody tr:hover td {
   background: var(--row-hover);
 }
 
+.ptable tbody tr.proc-open,
 .ptable tbody tr:hover {
   color: var(--row-hover-text);
 }
 
+.ptable tbody tr.proc-open .cpu-ok,
 .ptable tbody tr:hover .cpu-ok {
   color: var(--row-hover-ok);
 }
 
+.ptable tbody tr.proc-open .cpu-warn,
 .ptable tbody tr:hover .cpu-warn {
   color: var(--row-hover-warn);
 }
 
+.ptable tbody tr.proc-open .cpu-crit,
 .ptable tbody tr:hover .cpu-crit {
   color: var(--row-hover-crit);
 }
 
+.ptable tbody tr.proc-open .cpu-zero,
 .ptable tbody tr:hover .cpu-zero {
   color: var(--row-hover-muted);
 }

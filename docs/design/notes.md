@@ -82,7 +82,7 @@ The semantic layer is the only layer components read. Each semantic token is the
 | `--crit` | Critical state, high utilization; process percentage text; core gradient end | 4.55:1 text | `cpu_end` |
 | `--chip-fg` | Chip label on its 12% hue tint | 4.5:1 on the composed tint | `text-strong`, clamped against the least-contrasting `--ok`, `--warn` or `--accent` tint |
 | `--zebra` | Alternate process row background, 3% away from text | text 4.5:1 on the derived value | derived |
-| `--row-hover` | Process row hover background, 1.25:1 against the plain and the zebra row | the cell tokens below at 4.5:1 on the derived value | derived |
+| `--row-hover` | Process row hover and open-popup background, 1.25:1 against the plain and the zebra row | the cell tokens below at 4.5:1 on the derived value | derived |
 | `--row-hover-text`, `--row-hover-muted`, `--row-hover-ok`, `--row-hover-warn`, `--row-hover-crit` | Hovered cell text | 4.5:1 on `--row-hover` | the named token where it holds 4.5:1, otherwise `--tip-text` |
 | `--net-down-text` | Download arrow glyph | 4.5:1 | `download_end` clamped |
 | `--net-up-text` | Upload arrow glyph | 4.5:1 | `upload_end` clamped |
@@ -129,17 +129,17 @@ Sixteen variants. The fourteen file-backed variants are Gruvbox, Solarized, Ever
 | Flexoki Dark | #100f0f | #cecdc3 | #fffcf0 | #7d7c76 | #da702c | #615f5e | #403e3c | #fffcf0 | #3aa99f | #d0a215 | #d25145 |
 | Flexoki Light | #fffcf0 | #343331 | #100f0f | #76746f | #bc5215 | #93928b | #e6e4d9 | #100f0f | #238079 | #926e01 | #af3029 |
 
-**Tint and net text tokens.** `--chip-fg` is `--text-strong` clamped against the 12% `--ok`, `--warn` or `--accent` tint that leaves the least contrast, so a chip label stays at 4.5:1 on its own tint. `--zebra` is the surface blended 3% away from the text colour, so the row tint separates rows without spending text contrast. `--row-hover` is the smallest blend of the surface toward black or white that reaches 1.25:1 against the plain and the zebra row, on the side that leaves the text the most contrast (ACC-VIEW-198-ROW-HOVER). Six variants step away from the text: Default, Everforest, Gruvbox, Solarized and Steel dark, and Steel light. The other fourteen have room only toward the text, so a token that falls below 4.5:1 on the step paints as `--tip-text` in the hovered row. `--net-down-text` and `--net-up-text` are the raw graph endpoints clamped to 4.5:1 against the surface. Default light has no room for the away blend, because its surface is pure white: `--zebra` equals the surface, and Default light carries no row tint. Default dark, on the Steel surface, and the other fourteen variants keep the row tint.
+**Tint and net text tokens.** `--chip-fg` is `--text-strong` clamped against the 12% `--ok`, `--warn` or `--accent` tint that leaves the least contrast, so a chip label stays at 4.5:1 on its own tint. `--zebra` is the surface blended 3% away from the text colour, so the row tint separates rows without spending text contrast. `--row-hover` is the smallest blend of the surface toward black or white that reaches 1.25:1 against the plain and the zebra row, in the direction that leaves the text the least contrast: towards the text colour, one step lighter on a dark surface and one step darker on a light one (ACC-VIEW-198-ROW-HOVER, ACC-VIEW-235-ROW-HIGHLIGHT). The hovered row and the row whose popup is open paint it, so the two states share one colour. A token that falls below 4.5:1 on the step paints as `--tip-text` in the highlighted row. `--net-down-text` and `--net-up-text` are the raw graph endpoints clamped to 4.5:1 against the surface. Default light has no room for the away blend, because its surface is pure white: `--zebra` equals the surface, and Default light carries no row tint. Default dark, on the Steel surface, and the other fourteen variants keep the row tint.
 
 | Variant | chip-fg | zebra | row-hover | net-down-text | net-up-text |
 |---|---|---|---|---|---|
-| Default Dark | #eeeeee | #262a30 | #131518 | #86acd6 | #d9a978 |
+| Default Dark | #eeeeee | #262a30 | #373b40 | #86acd6 | #d9a978 |
 | Default Light | #000000 | #ffffff | #e4e4e4 | #294f79 | #875726 |
-| Gruvbox Dark | #ebdbb2 | #1c1f20 | #000101 | #a3a8f7 | #d3869b |
+| Gruvbox Dark | #ebdbb2 | #1c1f20 | #303233 | #a3a8f7 | #d3869b |
 | Gruvbox Light | #3c3836 | #fbf1c9 | #e1d8b3 | #75700e | #966211 |
-| Solarized Dark | #fdf6e3 | #002a34 | #001116 | #a3a8f7 | #f56caf |
+| Solarized Dark | #fdf6e3 | #002a34 | #143c46 | #a3a8f7 | #f56caf |
 | Solarized Light | #002b36 | #fdf6e4 | #e2dccb | #6a6da1 | #b24e7f |
-| Everforest Dark | #d3c6aa | #2c3339 | #1c2125 | #7fbbb3 | #e67e80 |
+| Everforest Dark | #d3c6aa | #2c3339 | #3d444a | #7fbbb3 | #e67e80 |
 | Everforest Light | #5b6971 | #fdf6e4 | #e2dccb | #2e78a0 | #ab518f |
 | Flexoki Dark | #fffcf0 | #100f0f | #262626 | #3aa99f | #8b7ec8 |
 | Flexoki Light | #100f0f | #fffcf0 | #e5e2d8 | #24817a | #5e409d |
@@ -231,7 +231,7 @@ Findings that constrain use:
 - **All normal-text pairs pass.** Among the ten tabulated, the tightest body text is Solarized light at 4.99:1; the tightest selected-row text is Everforest light at 4.51:1.
 - **Muted on `--surface-raised` or `--surface-sunken` fails 4.5:1** (4.31-4.45:1). Muted text therefore never sits on a blended surface. Controls that carry muted text use `--surface`; controls that carry `--text` may use `--surface-raised`. The table header is muted on `--surface`, not on a sunken track. The config popover carries `--text` labels on `--surface-raised`, and its selected option chip reads `--chip-fg` on the 12% `--accent` tint over that surface.
 - **`--ok`, `--warn` and `--crit` are text tokens at 4.55:1.** The process table paints them as 12 px percentages and the core values mix them in linear light (section 8.8), so every variant derives them 0.05 above the text floor in both modes, which keeps a mix above 4.5:1 after the browser rounds it to 8 bits; among the ten tabulated, the lowest stop is 4.56:1 (Flexoki dark). Default light `ok` is `#348457` and `warn` is `#80762d`. A status dot or meter may use them. The READ-ONLY badge keeps `--warn` on its border and `--chip-fg` in its label.
-- **Text on a tinted layer is measured on the composed layer.** A chip label is clamped against the 12% tint of its hue, the alternate process row and its hover move the surface 3% and 7% away from the text colour, and the network arrows use clamped text variants of the raw graph endpoints. The composed-layer test `text_on_tinted_layers_reaches_4_5_to_1` in `crates/btop-web/tests/theme_contrast.rs` composes each layer and asserts 4.5:1 for every text token that can sit on it, for all eight theme pairs and both modes. Default light has no room for the away blend on its white surface, so it carries no row tint; Default dark and the other fourteen variants do.
+- **Text on a tinted layer is measured on the composed layer.** A chip label is clamped against the 12% tint of its hue, the alternate process row moves the surface 3% away from the text colour and the hover row one step towards it, and the network arrows use clamped text variants of the raw graph endpoints. The composed-layer test `text_on_tinted_layers_reaches_4_5_to_1` in `crates/btop-web/tests/theme_contrast.rs` composes each layer and asserts 4.5:1 for every text token that can sit on it, for all eight theme pairs and both modes. Default light has no room for the away blend on its white surface, so it carries no row tint; Default dark and the other fourteen variants do.
 - **Every chart token reaches 3:1.** Among the ten tabulated, the lowest is 3.01:1. A raw btop endpoint below 3:1 is replaced by its chart token, never used directly.
 - **Every border token reaches 3:1, except the Default panel borders** (`ACC-THEME-66-BOX-BORDERS`, section 3.3). Among the ten tabulated, the lowest is 3.01:1. `--border-subtle` is decorative and never carries a required boundary.
 - **The plot grid stays under 3:1 on purpose.** `--grid` is the surface blended 12% toward the text colour, 1.16-1.38:1 in the ten tabulated, so the grid reads as a faint guide under the lines and never competes with a series (`ACC-GRAPH-68-PLOT-GRID`). It carries no information of its own: the axis labels under the plots name the time steps. `plot_grid_is_very_faint_in_every_pair_and_mode` in `tests/theme_contrast.rs` holds every pair and mode inside 1.1-1.6:1.
@@ -241,7 +241,7 @@ Findings that constrain use:
 ### 3.5 Colour usage rules
 
 - Components read semantic tokens only. A raw btop key in a component style is a defect.
-- A layer that carries text is composed before it is measured: a chip label is clamped against its 12% hue tint, and the zebra and hover rows blend away from the text colour. A rule that blends a text layer toward the text colour is a defect.
+- A layer that carries text is composed before it is measured: a chip label is clamped against its 12% hue tint, the zebra row blends 3% away from the text colour, and the hover and open-popup row steps towards it with the cell tokens clamped against that step.
 - No colour is the only encoding: status carries a word, read-only carries the words `READ-ONLY`, utilization carries a number, core rows carry a number.
 - A gradient fill may use btop's raw stops; a flat meter uses the clamped chart token.
 - `forced-colors: active` has no rule in `app.css` and has not been checked (section 10).

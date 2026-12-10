@@ -12,7 +12,7 @@ btop-web is for live monitoring of critical systems, as btop is, but in a web br
 
 *btop-web lists every process that uses your CPU, and when your browser runs on the same machine, the btop-web tab is one of them.*
 
-![The owner's dashboard](https://raw.githubusercontent.com/stellarshenson/btop-web/main/docs/design/owner-2026-12-04.png)
+![The owner's dashboard](https://raw.githubusercontent.com/stellarshenson/btop-web/main/docs/design/owner-2026-12-10.png)
 
 CONFIG sets the number effect for every live value, the CPU gauge readout included - none, spring up, motion blur, odometer or spring blur - and a positive CPU share never reads 0%.
 
@@ -31,7 +31,7 @@ make env
 make build SKIP_VERSION_INCREMENT=1
 ```
 
-The Docker workflow publishes the release image to `ghcr.io/stellarshenson/btop-web` as `1.0.8` and `1.0`; [Container](https://github.com/stellarshenson/btop-web/blob/main/docs/usage.md#container) builds and runs the image.
+The Docker workflow publishes the release image to `ghcr.io/stellarshenson/btop-web` as `1.0.9` and `1.0`; [Container](https://github.com/stellarshenson/btop-web/blob/main/docs/usage.md#container) builds and runs the image.
 
 ## Run
 

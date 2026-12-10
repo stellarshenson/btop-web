@@ -44,8 +44,8 @@ zeroize = "1"
 # SSE record format is decoded locally because both ends are this binary.
 # ACC-NET-145-TLS-PINNING: the agent listener serves hyper over a rustls
 # connection, which needs hyper's server side and hyper-util's tower adapter.
-hyper = { version = "1.13.0", features = ["client", "http1", "server"] }
-hyper-util = { version = "0.1.21", features = ["service", "tokio"] }
+hyper = { version = "1.13.1", features = ["client", "http1", "server"] }
+hyper-util = { version = "0.1.22", features = ["service", "tokio"] }
 http-body-util = "0.1.5"
 itoa = "1"
 nix = { version = "0.32", features = ["dir", "fs", "hostname", "net", "feature", "user"] }
