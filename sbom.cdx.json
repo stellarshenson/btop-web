@@ -337,8 +337,8 @@
     {
       "type": "application",
       "name": "btop-web",
-      "version": "1.0.9",
-      "purl": "pkg:cargo/btop-web@1.0.9",
+      "version": "1.0.10",
+      "purl": "pkg:cargo/btop-web@1.0.10",
       "licenses": [
         {
           "license": {
@@ -385,8 +385,8 @@
     {
       "type": "library",
       "name": "cc",
-      "version": "1.13.0",
-      "purl": "pkg:cargo/cc@1.13.0",
+      "version": "1.14.0",
+      "purl": "pkg:cargo/cc@1.14.0",
       "licenses": [
         {
           "expression": "MIT OR Apache-2.0"
@@ -707,8 +707,8 @@
     {
       "type": "library",
       "name": "find-msvc-tools",
-      "version": "0.1.17",
-      "purl": "pkg:cargo/find-msvc-tools@0.1.17",
+      "version": "0.1.18",
+      "purl": "pkg:cargo/find-msvc-tools@0.1.18",
       "licenses": [
         {
           "expression": "MIT OR Apache-2.0"

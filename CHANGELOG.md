@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.0.10] - 2026-12-11
+
+### Added
+
+- The CONFIG menu sets the update rate from 50 ms up with no maximum; 250 ms stays the default, and `-u`, `BTOP_WEB_UPDATE_MS` and `btop-web.conf` refuse a value under 50 (ACC-CONF-236, ACC-CONF-237)
+- `--allow-refresh-rate` lets a `--readonly` server accept the update-rate change and no other: the server applies it in memory without writing `btop-web.conf`, and the browser stores the rate and sends it again on every page load (ACC-CONF-238, ACC-CONF-239)
+
+### Changed
+
+- The LIVE chip turns STALE after max(2 x the update interval, 200 ms) without a frame, so a short stream gap at the 50 ms rate no longer shows STALE (ACC-VIEW-240)
+- Dependencies updated: cc 1.14.0, find-msvc-tools 0.1.18
+
 ## [1.0.9] - 2026-12-10
 
 ### Changed
