@@ -5,7 +5,7 @@
 <div class="stat-body">
   <div class="stat-tile" data-tip="{{ crate::collector::MemSnapshot::row_tip("used", *snapshot.container, snapshot.mem.ram_limit.is_some())|safe }}">{% if let Some((value, unit)) = snapshot.mem.ram_used_parts(snapshot.shown) %}<span class="stat-value" data-w="000.0" data-range="{{ snapshot.mem.ram_used_range(snapshot.shown) }}" id="mem-used">{{ value }}</span><span class="stat-unit">{{ unit }}</span>{% else %}<span class="stat-na">unavailable</span>{% endif %}</div>
   <div class="stat-chart" data-chart="mem" role="img" aria-label="Memory used history, 0 to 100 percent">
-    {% if !snapshot.mem.used_chart.line.is_empty() %}<svg class="chart" viewBox="0 0 {{ crate::chart::MEM_HISTORY.width }} {{ crate::chart::MEM_HISTORY.height }}" preserveAspectRatio="none" aria-hidden="true"><g class="series"><path class="area" d="{{ snapshot.mem.used_chart.area }}"></path><path class="line" d="{{ snapshot.mem.used_chart.line }}"></path></g></svg>{% endif %}
+    {% if !snapshot.mem.used_chart.line.is_empty() %}<svg class="chart" viewBox="0 0 {{ crate::chart::MEM_HISTORY.width }} {{ crate::chart::MEM_HISTORY.height }}" preserveAspectRatio="none" aria-hidden="true"><g class="series"><path class="area" d="{{ snapshot.mem.used_chart.area }}"></path><path class="line" d="{{ snapshot.mem.used_chart.line }}"></path><g class="held" mask="url(#held-fade)"><path class="area" d="{{ snapshot.mem.used_chart.held_area }}"></path><path class="line" d="{{ snapshot.mem.used_chart.held_line }}"></path></g></g></svg>{% endif %}
   </div>
   <div class="xaxis stat-axis" data-p="3" data-field="mem-stat-axis" aria-hidden="true">{% for label in snapshot.tick_labels() %}<span>{{ label }}</span>{% endfor %}<span>now</span></div>
 </div>

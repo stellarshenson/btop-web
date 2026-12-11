@@ -132,8 +132,9 @@ fn percent(value: Option<f64>, decimals: usize) -> String {
 /// 13/14/15 load one/five/fifteen figures, 16 user, 17 system, 18 pressure,
 /// 19 frequency, 20 temperature, 21 cores label, 22 CPU name, 23 core rows,
 /// 24 container-without-cores flag, 25 core count, 26 load-unavailable flag,
-/// then per core its name, its `--value` and its printed number, then the
-/// history line and area paths.
+/// then per core its name, its `--value` and its printed number, then the held
+/// line and area paths (ACC-GRAPH-241-UNKNOWN-START), then the history line and
+/// area paths. A page of the previous release reads the last two only.
 ///
 /// DEF-VIEW-152-LOAD-TIP: the short load tip is the one tooltip text the
 /// record carries (DEF-PERF-147-TIP-FRAMES). A 1.0.4 page writes slot 12 into
@@ -209,6 +210,8 @@ fn cpu_frame(snapshot: &Snapshot) -> String {
             None => fields.extend([String::new(), String::new()]),
         }
     }
+    fields.push(snapshot.cpu.chart.held_line.clone());
+    fields.push(snapshot.cpu.chart.held_area.clone());
     fields.push(snapshot.cpu.chart.line.clone());
     fields.push(snapshot.cpu.chart.area.clone());
     fields.join("|")
@@ -223,8 +226,10 @@ fn cpu_frame(snapshot: &Snapshot) -> String {
 /// segment its name and width; then the row count and per row its kind, size,
 /// percent, label and an empty field; then the mount count and per mount its
 /// label, IO, total, used meter, used percent, used size, free meter, free
-/// percent and free size; then the tip set; then the history line and area
-/// paths.
+/// percent and free size; then the held line and area paths
+/// (ACC-GRAPH-241-UNKNOWN-START); then the tip set; then the history line and
+/// area paths. The held paths sit before the tip set, so a page of the
+/// previous release still reads the tip set third from the end.
 ///
 /// DEF-PERF-147-TIP-FRAMES: no tooltip text travels here; the tip set names
 /// which of the page's [`super::TIP_SETS`] wordings applies. Slots 8, 11-14
@@ -381,6 +386,8 @@ fn mem_frame(snapshot: &Snapshot) -> String {
         fields.push(percent(disk.free_percent, 0));
         fields.push(disk.size_label(shown, "free", disk.free));
     }
+    fields.push(mem.used_chart.held_line.clone());
+    fields.push(mem.used_chart.held_area.clone());
     fields.push(
         if mem.ram_limit.is_some() {
             "limit"

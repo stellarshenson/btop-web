@@ -14,7 +14,7 @@
       <div class="pd-plot-head" data-tip="This process's CPU use and its history"><span class="pd-label">CPU</span><b data-w="100.0%">{% if entry.cpu_pct.is_some() %}{{ entry.cpu_label() }}%{% else %}unavailable{% endif %}</b></div>
       <div class="net-plot-row">
         <div class="plot-scale" aria-hidden="true"><span class="scale-total">{{ cpu_scale[0] }}</span><span class="scale-mid" style="--at:50">{{ cpu_scale[1] }}</span><span class="scale-zero">{{ cpu_scale[2] }}</span></div>
-        <div class="net-plot" data-chart="proc-detail-cpu" role="img" aria-label="CPU history of process {{ entry.pid }}">{% if !detail.cpu.chart.line.is_empty() %}<svg class="chart" viewBox="0 0 {{ crate::chart::NET_PLOT.width }} {{ crate::chart::NET_PLOT.height }}" preserveAspectRatio="none" aria-hidden="true"><g class="series{% if !detail.cpu.scale.style.is_empty() %} rescale" style="{{ detail.cpu.scale.style }}" data-rescale="{{ detail.cpu.scale.rescale }}{% endif %}"><path class="area" d="{{ detail.cpu.chart.area }}"></path><path class="line" d="{{ detail.cpu.chart.line }}"></path></g></svg>{% endif %}</div>
+        <div class="net-plot" data-chart="proc-detail-cpu" role="img" aria-label="CPU history of process {{ entry.pid }}">{% if !detail.cpu.chart.line.is_empty() %}<svg class="chart" viewBox="0 0 {{ crate::chart::NET_PLOT.width }} {{ crate::chart::NET_PLOT.height }}" preserveAspectRatio="none" aria-hidden="true"><g class="series{% if !detail.cpu.scale.style.is_empty() %} rescale" style="{{ detail.cpu.scale.style }}" data-rescale="{{ detail.cpu.scale.rescale }}{% endif %}"><path class="area" d="{{ detail.cpu.chart.area }}"></path><path class="line" d="{{ detail.cpu.chart.line }}"></path><g class="held" mask="url(#held-fade)"><path class="area" d="{{ detail.cpu.chart.held_area }}"></path><path class="line" d="{{ detail.cpu.chart.held_line }}"></path></g></g></svg>{% endif %}</div>
       </div>
       <div class="xaxis stat-axis" aria-hidden="true">{% for label in snapshot.tick_labels() %}<span>{{ label }}</span>{% endfor %}<span>now</span></div>
     </div>
@@ -22,7 +22,7 @@
       <div class="pd-plot-head" data-tip="This process's RAM use and its history"><span class="pd-label">Memory</span><b data-w="1023.9 MiB">{{ memory }}</b></div>
       <div class="net-plot-row">
         <div class="plot-scale" aria-hidden="true"><span class="scale-total">{{ mem_scale[0] }}</span><span class="scale-mid" style="--at:50">{{ mem_scale[1] }}</span><span class="scale-zero">{{ mem_scale[2] }}</span></div>
-        <div class="net-plot" data-chart="proc-detail-mem" role="img" aria-label="Memory history of process {{ entry.pid }}">{% if !detail.mem.chart.line.is_empty() %}<svg class="chart" viewBox="0 0 {{ crate::chart::NET_PLOT.width }} {{ crate::chart::NET_PLOT.height }}" preserveAspectRatio="none" aria-hidden="true"><g class="series{% if !detail.mem.scale.style.is_empty() %} rescale" style="{{ detail.mem.scale.style }}" data-rescale="{{ detail.mem.scale.rescale }}{% endif %}"><path class="area" d="{{ detail.mem.chart.area }}"></path><path class="line" d="{{ detail.mem.chart.line }}"></path></g></svg>{% endif %}</div>
+        <div class="net-plot" data-chart="proc-detail-mem" role="img" aria-label="Memory history of process {{ entry.pid }}">{% if !detail.mem.chart.line.is_empty() %}<svg class="chart" viewBox="0 0 {{ crate::chart::NET_PLOT.width }} {{ crate::chart::NET_PLOT.height }}" preserveAspectRatio="none" aria-hidden="true"><g class="series{% if !detail.mem.scale.style.is_empty() %} rescale" style="{{ detail.mem.scale.style }}" data-rescale="{{ detail.mem.scale.rescale }}{% endif %}"><path class="area" d="{{ detail.mem.chart.area }}"></path><path class="line" d="{{ detail.mem.chart.line }}"></path><g class="held" mask="url(#held-fade)"><path class="area" d="{{ detail.mem.chart.held_area }}"></path><path class="line" d="{{ detail.mem.chart.held_line }}"></path></g></g></svg>{% endif %}</div>
       </div>
       <div class="xaxis stat-axis" aria-hidden="true">{% for label in snapshot.tick_labels() %}<span>{{ label }}</span>{% endfor %}<span>now</span></div>
     </div>
@@ -31,7 +31,7 @@
       <div class="pd-plot-head" data-tip="Load of the whole GPU {{ index }}, not this process alone"><span class="pd-label">GPU {{ index }}</span><b data-w="100%">{% if let Some(pct) = device.utilization_pct %}{{ pct|fmt("{:.0}") }}%{% else %}unavailable{% endif %}</b><span class="pd-scale">device load</span></div>
       <div class="net-plot-row">
         <div class="plot-scale" aria-hidden="true"><span class="scale-total">100%</span><span class="scale-mid" style="--at:50">50%</span><span class="scale-zero">0%</span></div>
-        <div class="net-plot" data-chart="proc-detail-gpu" data-slow-seq="{{ snapshot.slow_seq }}" role="img" aria-label="Load history of GPU {{ index }}, which process {{ entry.pid }} holds open"><svg class="chart" viewBox="0 0 {{ lane.width }} {{ lane.height }}" preserveAspectRatio="none" aria-hidden="true"><g class="gpu-series g{{ index % 3 }}">{% if !device.chart.line.is_empty() %}<path class="area" d="{{ device.chart.area }}"></path><path class="line" d="{{ device.chart.line }}"></path>{% endif %}</g></svg></div>
+        <div class="net-plot" data-chart="proc-detail-gpu" data-slow-seq="{{ snapshot.slow_seq }}" role="img" aria-label="Load history of GPU {{ index }}, which process {{ entry.pid }} holds open"><svg class="chart" viewBox="0 0 {{ lane.width }} {{ lane.height }}" preserveAspectRatio="none" aria-hidden="true"><g class="gpu-series g{{ index % 3 }}">{% if !device.chart.line.is_empty() %}<path class="area" d="{{ device.chart.area }}"></path><path class="line" d="{{ device.chart.line }}"></path><g class="held" mask="url(#held-fade)"><path class="area" d="{{ device.chart.held_area }}"></path><path class="line" d="{{ device.chart.held_line }}"></path></g>{% endif %}</g></svg></div>
       </div>
       <div class="xaxis stat-axis" aria-hidden="true">{% for label in snapshot.tick_labels() %}<span>{{ label }}</span>{% endfor %}<span>now</span></div>
     </div>
@@ -39,6 +39,6 @@
   </div>
 </div>
 <div class="pd-command">
-  <div class="pd-command-head"><span class="pd-label">command</span><button type="button" class="chip chip-copy pd-copy up">copy</button></div>
+  <div class="pd-command-head"><span class="pd-label">command</span><button type="button" class="chip chip-copy pd-copy" aria-label="Copy command" data-tip="Copy command"><svg class="copy-icon" viewBox="0 0 12 12" aria-hidden="true"><rect class="copy-sheet" x="1.5" y="3.5" width="6" height="7" rx="1"></rect><rect class="copy-sheet" x="4.5" y="1.5" width="6" height="7" rx="1"></rect><path class="copy-check" d="M2.2 6.3l2.4 2.4 5-5.2"></path></svg></button></div>
   <code class="pd-cmd">{% if let Some(command) = detail.command %}{{ command }}{% else %}unavailable{% endif %}</code>
 </div>

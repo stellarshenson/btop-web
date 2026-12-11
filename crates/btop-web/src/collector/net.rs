@@ -272,7 +272,10 @@ fn sample(
     config: &Config,
 ) -> NetSnapshot {
     // btop measures (new_timestamp - timestamp) milliseconds; the first sample
-    // therefore spans the whole epoch, not the uptime.
+    // therefore spans the whole epoch, not the uptime. DEF-GRAPH-161-NET-ZERO:
+    // the readout keeps that rate, about 0 B/s, but the histories skip it, so no
+    // line rises from it.
+    let first = state.timestamp_ms == 0;
     let dt_ms = timestamp_ms.saturating_sub(state.timestamp_ms).max(1);
     state.timestamp_ms = timestamp_ms;
 
@@ -311,7 +314,7 @@ fn sample(
             counters.down_history.set_window(config.window_ms());
             counters
                 .down_history
-                .push(Some(sample.speed), config.update_ms);
+                .push((!first).then_some(sample.speed), config.update_ms);
             total_down += sample.speed;
             total_down_known = true;
         }
@@ -320,7 +323,7 @@ fn sample(
             counters.up_history.set_window(config.window_ms());
             counters
                 .up_history
-                .push(Some(sample.speed), config.update_ms);
+                .push((!first).then_some(sample.speed), config.update_ms);
             total_up += sample.speed;
             total_up_known = true;
         }
@@ -834,23 +837,34 @@ mod tests {
         assert_eq!(eth0.total_down, Some(433_283_949_346));
         // Loopback carries the largest total; DEF-NET-42 skips it.
         assert_eq!(snapshot.selected_iface.as_deref(), Some("eth0"));
-        assert_eq!(state.interfaces["eth0"].down_history.len(), 1);
-        assert_eq!(state.interfaces["eth0"].up_history.len(), 1);
+        // DEF-GRAPH-161-NET-ZERO: the epoch-wide rate seeds no history.
+        assert_eq!(state.interfaces["eth0"].down_history.len(), 0);
+        assert_eq!(state.interfaces["eth0"].up_history.len(), 0);
 
-        // A second tick gives the selected interface's histories a curve.
-        let second = sample(
-            &mut state,
-            &fixture("sys"),
-            1_700_000_002_000,
-            &observed(&["lo", "eth0", "eth1"]),
-            &default_config(),
-        );
+        // The second and third ticks give the selected interface's histories
+        // a curve that starts at the second tick's rate.
+        let tick = |state: &mut NetState, ms: u64| {
+            sample(
+                state,
+                &fixture("sys"),
+                ms,
+                &observed(&["lo", "eth0", "eth1"]),
+                &default_config(),
+            )
+        };
+        let second = tick(&mut state, 1_700_000_002_000);
+        assert_eq!(state.interfaces["eth0"].down_history.len(), 1);
+        assert!(second.down_chart.line.is_empty());
+        let third = tick(&mut state, 1_700_000_004_000);
         assert!(
-            second.down_chart.line.starts_with('M'),
+            third.down_chart.line.starts_with('M'),
             "{}",
-            second.down_chart.line
+            third.down_chart.line
         );
-        assert!(!second.up_chart.line.is_empty());
+        assert!(!third.up_chart.line.is_empty());
+        // The recorded counters do not move: the line is flat at the floor.
+        let start = third.down_chart.line[1..].split('L').next().expect("start");
+        assert!(start.ends_with(" 76.00"), "{}", third.down_chart.line);
     }
 
     #[test]

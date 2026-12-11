@@ -5,7 +5,7 @@
 <div class="stat-body">
   <div class="stat-tile" data-tip="{{ crate::collector::CPU_TOTAL_TIP }}">{% if let Some(pct) = snapshot.cpu.total_pct %}<span class="stat-value {{ crate::collector::band(**pct) }}" data-w="100" data-range="100" id="cpu-total">{{ crate::collector::cpu_pct(**pct) }}</span><span class="stat-unit">%</span>{% else %}<span class="stat-na">unavailable</span>{% endif %}</div>
   <div class="stat-chart" data-chart="cpu" role="img" aria-label="CPU history, 0 to 100 percent">
-    {% if !snapshot.cpu.chart.line.is_empty() %}<svg class="chart" viewBox="0 0 {{ crate::chart::CPU_HISTORY.width }} {{ crate::chart::CPU_HISTORY.height }}" preserveAspectRatio="none" aria-hidden="true"><g class="series"><path class="area" d="{{ snapshot.cpu.chart.area }}"></path><path class="line" d="{{ snapshot.cpu.chart.line }}"></path></g></svg>{% endif %}
+    {% if !snapshot.cpu.chart.line.is_empty() %}<svg class="chart" viewBox="0 0 {{ crate::chart::CPU_HISTORY.width }} {{ crate::chart::CPU_HISTORY.height }}" preserveAspectRatio="none" aria-hidden="true"><g class="series"><path class="area" d="{{ snapshot.cpu.chart.area }}"></path><path class="line" d="{{ snapshot.cpu.chart.line }}"></path><g class="held" mask="url(#held-fade)"><path class="area" d="{{ snapshot.cpu.chart.held_area }}"></path><path class="line" d="{{ snapshot.cpu.chart.held_line }}"></path></g></g></svg>{% endif %}
   </div>
   <div class="xaxis stat-axis" data-p="3" data-field="cpu-stat-axis" aria-hidden="true">{% for label in snapshot.tick_labels() %}<span>{{ label }}</span>{% endfor %}<span>now</span></div>
 </div>

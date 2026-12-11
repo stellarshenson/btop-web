@@ -1095,6 +1095,12 @@ select.opt.cfg-in:where(:not(:disabled)) {
   vector-effect: non-scaling-stroke;
 }
 
+/* ACC-GRAPH-241-UNKNOWN-START: the svg holding the #held-fade mask takes no
+   space; it is not display:none, because Chrome ignores a mask defined there */
+.svg-defs {
+  position: absolute;
+}
+
 /* ACC-GRAPH-68-PLOT-GRID: a very faint quarter grid under every plot, painted
    by the box under its svg, so a scale change never moves it; the vertical
    lines are the quarter marks of the configured window (ACC-VIEW-110); the
@@ -2992,7 +2998,7 @@ select.opt.cfg-in:where(:not(:disabled)) {
 }
 
 /* DEF-VIEW-124-POPUP-CHIPS: a section label controls nothing, so it is plain
-   text in the CPU facts' label style; CLOSE and COPY stay chips */
+   text in the CPU facts' label style; CLOSE and the copy icon stay chips */
 .pd-label {
   font-size: var(--mem-fs);
   color: var(--muted);
@@ -3026,14 +3032,20 @@ select.opt.cfg-in:where(:not(:disabled)) {
   color: var(--muted);
 }
 
+/* ACC-VIEW-242-CMD-LINE: the label, the copy icon and the command share one
+   line; the command takes the rest of the row, so a long one wraps under its
+   own first character and the label and icon never move */
 .pd-command {
   flex: none;
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  align-items: flex-start;
+  gap: 6px;
 }
 
 .pd-cmd {
+  flex: 1 1 0;
+  min-width: 0;
+  padding-top: 2px;
   font-family: var(--mono);
   font-size: var(--fs-11);
   white-space: pre-wrap;

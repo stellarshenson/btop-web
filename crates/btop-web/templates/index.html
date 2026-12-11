@@ -37,6 +37,7 @@
   </span>
 </header>
 <div hidden><svg aria-hidden="true"><path id="g-wide-arc" vector-effect="non-scaling-stroke" d="{{ crate::chart::gauge_arc(Some(100.0)) }}"></path></svg></div>
+<svg class="svg-defs" width="0" height="0" aria-hidden="true"><linearGradient id="held-fade-ramp"><stop offset="0" stop-color="#000"></stop><stop offset="1" stop-color="#fff"></stop></linearGradient><mask id="held-fade" maskUnits="userSpaceOnUse" x="-10000" y="-10000" width="20000" height="20000" maskContentUnits="objectBoundingBox"><rect y="-50" width="1" height="100" fill="url(#held-fade-ramp)"></rect></mask></svg>
 <main class="page" hx-ext="sse" sse-connect="{{ sse_url }}">
   <div class="tele">
     <div class="band" data-band="1">

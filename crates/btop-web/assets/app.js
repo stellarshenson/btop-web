@@ -285,16 +285,14 @@
   var copyButton = document.getElementById("copy-json");
   var copyStatus = document.getElementById("copy-status");
 
-  // DEF-VIEW-122-POPUP-COPY: both copy chips return to rest after 1.5 s, each on
-  // its own timer. `rest` is the popup chip's word; the top bar's chip is an icon.
-  function flashCopied(button, status, rest) {
+  // DEF-VIEW-122-POPUP-COPY: both copy icons return to rest after 1.5 s, each on
+  // its own timer; the copied state is the icon's check (ACC-VIEW-242-CMD-LINE).
+  function flashCopied(button, status) {
     button.classList.add("copied");
-    if (rest) button.textContent = "copied";
     if (copyStatus) copyStatus.textContent = status;
     window.clearTimeout(button._copyTimer);
     button._copyTimer = window.setTimeout(function () {
       button.classList.remove("copied");
-      if (rest) button.textContent = rest;
       if (copyStatus) copyStatus.textContent = "";
     }, 1500);
   }
@@ -554,7 +552,9 @@
   // absent until the first slow pass has a path; the client creates the same
   // svg then. `_seq` is the slow pass the path belongs to, so syncMotion
   // restarts a chart only when its own new path is on the page (DEF-GRAPH-128).
-  function setChart(box, line, area, seq) {
+  // ACC-GRAPH-241-UNKNOWN-START: the held group follows the measured paths, so
+  // the first path.area and path.line are the measured ones.
+  function setChart(box, line, area, seq, heldLine, heldArea) {
     if (!box) return;
     var svg = cached(box, "svg", "svg.chart");
     if (!line) {
@@ -565,13 +565,15 @@
       return;
     }
     if (!svg) {
-      box.innerHTML = '<svg class="chart" viewBox="0 0 467 28" preserveAspectRatio="none" aria-hidden="true"><g class="series"><path class="area"></path><path class="line"></path></g></svg>';
+      box.innerHTML = '<svg class="chart" viewBox="0 0 467 28" preserveAspectRatio="none" aria-hidden="true"><g class="series"><path class="area"></path><path class="line"></path><g class="held" mask="url(#held-fade)"><path class="area"></path><path class="line"></path></g></g></svg>';
       svg = nodeCache(box).svg = box.querySelector("svg.chart");
     }
     var areaPath = cached(svg, "area", "path.area");
     var linePath = cached(svg, "line", "path.line");
     frameAttr(areaPath, "d", area);
     frameAttr(linePath, "d", line);
+    frameAttr(cached(svg, "heldArea", "g.held path.area"), "d", heldArea);
+    frameAttr(cached(svg, "heldLine", "g.held path.line"), "d", heldLine);
     svg._seq = seq;
   }
 
@@ -1098,7 +1100,7 @@
         frameText(figures[index], loads[index]);
         if (reserve) frameAttr(figures[index], "data-w", reserve);
       }
-      setChart(cached(stat, "chart", '[data-chart="cpu"]'), frame[frame.length - 2], frame[frame.length - 1], Number(frame[4]));
+      setChart(cached(stat, "chart", '[data-chart="cpu"]'), frame[frame.length - 2], frame[frame.length - 1], Number(frame[4]), frame[frame.length - 4], frame[frame.length - 3]);
     }
     if (gaugePanel) {
       var header = cached(gaugePanel, "header", "header.ph");
@@ -1493,7 +1495,7 @@
         nodeCache(tile).value = null;
         nodeCache(tile).unit = null;
       }
-      setChart(cached(stat, "chart", '[data-chart="mem"]'), frame[frame.length - 2], frame[frame.length - 1], seq);
+      setChart(cached(stat, "chart", '[data-chart="mem"]'), frame[frame.length - 2], frame[frame.length - 1], seq, frame[frame.length - 5], frame[frame.length - 4]);
     }
     if (gaugePanel) {
       setMemGaugeTotal(gaugePanel, frame);
@@ -3791,7 +3793,7 @@
       if (!copy) return;
       writeClipboard(detailBody.querySelector(".pd-cmd").textContent)
         .then(function () {
-          flashCopied(copy, "Command line copied", "copy");
+          flashCopied(copy, "Command line copied");
         })
         .catch(function () {
           if (copyStatus) copyStatus.textContent = "Copy failed";

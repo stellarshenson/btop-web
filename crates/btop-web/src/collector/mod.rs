@@ -21,6 +21,9 @@
 //! ACC-PERF-142-WAKE-FAST: the first sample after a sleep runs the fast
 //! collectors only and reuses the held walk and charts, so waking repeats no
 //! known work; its GPU sweep starts with the wake and lands in a later frame.
+//! DEF-GRAPH-160-SLEEP-RAMP: after a sleep longer than the chart window the
+//! wake drops the held charts and the GPU histories instead, so no frame draws
+//! a sample from before the sleep; the walk still rides along.
 //!
 //! Each collector mirrors the named btop function in
 //! `src/linux/btop_collect.cpp`: the same raw file, formula, units and delta
@@ -1311,6 +1314,27 @@ impl SlowPass {
             device.chart = self.gpu_charts.get(index).cloned().unwrap_or_default();
         }
     }
+
+    /// DEF-GRAPH-160-SLEEP-RAMP: drop every held chart, the walk's row graphs
+    /// included, and keep the walk.
+    fn forget_charts(&mut self) {
+        for chart in [
+            &mut self.cpu_chart,
+            &mut self.mem_chart,
+            &mut self.net_down,
+            &mut self.net_up,
+            &mut self.proc.chart,
+        ] {
+            *chart = ChartPath::default();
+        }
+        self.gpu_charts.clear();
+        for entry in &mut self.proc.entries {
+            entry.graph = ChartPath::default();
+            if let Some(sum) = entry.sum.as_mut() {
+                sum.graph = ChartPath::default();
+            }
+        }
+    }
 }
 
 /// The running sampler: the snapshot channel, the sleep gate and the task.
@@ -1390,7 +1414,8 @@ pub fn spawn(mut config_updates: watch::Receiver<Config>) -> Sampler {
                 // (DEF-GRAPH-126-GPU-HISTORY). ACC-PERF-142-WAKE-FAST:
                 // the held slow results stay, so the first post-wake frame
                 // reuses the walk and the charts it already knows instead of
-                // rebuilding them; the next slow pass refreshes them.
+                // rebuilding them; the next slow pass refreshes them. A park
+                // longer than the window drops the charts at the wake.
                 gpu_latest = gpu_latest.unread();
                 // ACC-VIEW-210-COPY-HELD: the wake's frame keeps this pass's
                 // number but has new values, so the text from before the sleep
@@ -1423,6 +1448,22 @@ pub fn spawn(mut config_updates: watch::Receiver<Config>) -> Sampler {
                 let held = slow.seq > 0;
                 ticks_to_slow = u64::from(held);
                 wake_sweep = held;
+                // DEF-GRAPH-160-SLEEP-RAMP: after a park longer than the window
+                // every chart sample is older than its axis says. The held
+                // charts and the GPU histories, which draw before their first
+                // post-wake push, go now; the other histories drop theirs at
+                // that push. The frame from before the park goes too, with no
+                // notification, so a request that stops waiting for the wake's
+                // frame serves none of its charts.
+                let window = crate::chart::window(config.window_ms(), update_ms);
+                if held && sampler_wake.stale(Duration::from_millis(window)) {
+                    slow.forget_charts();
+                    gpu::clear_charts(&proc_root);
+                    sender.send_if_modified(|frame| {
+                        *frame = None;
+                        false
+                    });
+                }
                 ticker = Some(self::ticker(update_ms));
             }
             let ticker = ticker.get_or_insert_with(|| self::ticker(update_ms));
@@ -2927,6 +2968,90 @@ mod tests {
         sampler.task.abort();
     }
 
+    /// DEF-GRAPH-160-SLEEP-RAMP: a wake after a park longer than the window
+    /// sends a first frame that draws no chart from before the sleep - no
+    /// CPU, memory, network, process count, GPU or row graph - while its CPU
+    /// and memory values are current and the held walk rides along
+    /// (ACC-PERF-142-WAKE-FAST).
+    #[tokio::test]
+    async fn a_park_past_the_window_wakes_to_no_chart_from_before_it() {
+        let root = temp_proc_tree("long-park");
+        std::os::unix::fs::symlink(
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/gpu/sys"),
+            root.with_file_name("sys"),
+        )
+        .expect("sys");
+        let mut config = Config::defaults();
+        config.proc_root = root.clone();
+        config.update_ms = 50;
+        config.proc_refresh_ms = 100;
+        config.window_s = 1;
+        let window = crate::chart::window(config.window_ms(), config.update_ms);
+        let (_updates, receiver) = watch::channel(config);
+        let sampler = spawn(receiver);
+        let mut snapshots = sampler.snapshots.clone();
+        // CPU, memory, process count, a GPU lane, a row graph, a network plot.
+        let drawn = |snapshot: &Snapshot| {
+            [
+                !snapshot.cpu.chart.line.is_empty(),
+                !snapshot.mem.used_chart.line.is_empty(),
+                !snapshot.proc.chart.line.is_empty(),
+                snapshot
+                    .gpu
+                    .devices
+                    .iter()
+                    .any(|device| !device.chart.line.is_empty()),
+                snapshot.proc.entries.iter().any(|entry| {
+                    !entry.graph.line.is_empty()
+                        || entry
+                            .sum
+                            .as_ref()
+                            .is_some_and(|sum| !sum.graph.line.is_empty())
+                }),
+                !snapshot.net.down_chart.line.is_empty() || !snapshot.net.up_chart.line.is_empty(),
+            ]
+        };
+        // pid 222 runs between passes, so it draws a row graph; the recorded
+        // file is read-only, so a fresh one replaces it.
+        let stat = root.join("222/stat");
+        let recorded = std::fs::read_to_string(&stat).expect("stat");
+        let stream = sampler.wake.subscribe();
+        for busy in 1.. {
+            std::fs::remove_file(&stat).expect("stat");
+            let ticks = format!(" {} ", 200_000 + busy * 100);
+            std::fs::write(&stat, recorded.replace(" 200000 ", &ticks)).expect("stat");
+            snapshots.changed().await.expect("a frame");
+            let frame = snapshots.borrow_and_update().clone().expect("a frame");
+            if drawn(&frame.snapshot)[..5] == [true; 5] {
+                break;
+            }
+            assert!(busy < 200, "the charts never drew");
+        }
+        // The sampler parks after its next tick and sleeps past the window.
+        drop(stream);
+        tokio::time::sleep(Duration::from_millis(window + 300)).await;
+        let held = snapshots.borrow_and_update().clone().expect("a frame");
+        assert_eq!(drawn(&held.snapshot)[..5], [true; 5]);
+
+        let at = Instant::now();
+        sampler.wake.request();
+        snapshots.changed().await.expect("the wake's frame");
+        let elapsed = at.elapsed();
+        let first = snapshots.borrow().clone().expect("the wake's frame");
+        let snapshot = &first.snapshot;
+        assert!(
+            elapsed < Duration::from_millis(50),
+            "the first frame took {elapsed:?}"
+        );
+        assert_eq!(drawn(snapshot), [false; 6], "a chart from before the sleep");
+        assert!(snapshot.cpu.total_pct.is_some(), "the CPU value");
+        assert!(snapshot.mem.ram_percent.is_some(), "the memory value");
+        assert_eq!(snapshot.slow_seq, held.snapshot.slow_seq, "a slow pass ran");
+        assert_eq!(snapshot.proc.total, held.snapshot.proc.total);
+        sampler.task.abort();
+        let _ = std::fs::remove_dir_all(root.parent().expect("tree base"));
+    }
+
     /// DEF-LAYOUT-133-GPU-LATE: across a park a device keeps its name and loses
     /// every reading, so the wake's first frames draw its panel with no old value.
     #[test]
@@ -2964,7 +3089,7 @@ mod tests {
     fn a_gpu_line_starts_on_its_first_slow_pass() {
         let chart = |line: &str| ChartPath {
             line: line.to_string(),
-            area: String::new(),
+            ..ChartPath::default()
         };
         let device = |line: &str| GpuDevice {
             chart: chart(line),

@@ -1297,6 +1297,47 @@ fn drag_inserts_live_and_escape_restores() {
     assert!(status.success(), "the browser test failed: {status}");
 }
 
+/// ACC-GRAPH-241-UNKNOWN-START and ACC-VIEW-242-CMD-LINE in a real browser, on a
+/// copy of the recorded GPU tree with the recorded network interfaces, which
+/// the script edits while the sampler sleeps: every history plot holds its
+/// first level, fading over a fifth of its width, on a fresh start and after a
+/// sleep; the measured span keeps full strength; memory steps to its post-wake
+/// level with no ramp (DEF-GRAPH-160-SLEEP-RAMP); and the popup's command row
+/// is one line with a working copy icon. Ignored for the reason above; `make
+/// test-client` runs it.
+#[test]
+#[ignore = "needs python3 with Playwright; make test-client runs it"]
+fn plots_hold_their_first_level_and_the_command_sits_on_one_line() {
+    let tree = xdg_home("plot-start-tree");
+    for (from, to) in [("proc-gpu/.", "."), ("sys/class/net", "sys/class")] {
+        let status = Command::new("cp")
+            .arg("-r")
+            .arg(fixture(from))
+            .arg(tree.join(to))
+            .status()
+            .expect("cp runs");
+        assert!(status.success(), "copying {from} failed: {status}");
+    }
+    let proc_root = tree.join("proc");
+    let (_server, address) = start_mode(
+        "plot-start",
+        &[],
+        &[(
+            "BTOP_WEB_PROC_ROOT",
+            proc_root.to_str().expect("utf-8 tree path"),
+        )],
+    );
+    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/client/plot_start.py");
+    let status = Command::new("python3")
+        .arg("-I")
+        .arg(script)
+        .arg(format!("http://{address}/"))
+        .arg(&proc_root)
+        .status()
+        .expect("python3 runs");
+    assert!(status.success(), "the browser test failed: {status}");
+}
+
 /// ACC-CONF-239-RATE-REMEMBERED in a real browser: with `--readonly
 /// --allow-refresh-rate` the chosen rate is stored in localStorage; after the
 /// server restarts at its default, the next page load sets the input from

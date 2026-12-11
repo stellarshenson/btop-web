@@ -44,17 +44,41 @@
 //! clips what is past its edge. The tail holds the value the curve already
 //! draws, never a raw sample or a guess.
 //!
+//! ACC-GRAPH-241-UNKNOWN-START: the left-edge counterpart. Until the window is
+//! full, [`ChartPath::new`] holds the first drawn level [`HELD_SHARE`] of the
+//! width to the left of the first sample, as a flat line and its area, and the
+//! page's `#held-fade` mask (index.html) fades that span from full strength at
+//! the first sample to transparent. The mask works in the held group's own
+//! bounding box, so one mask serves every chart; the measured span is never
+//! masked.
+//!
+//! DEF-GRAPH-160-SLEEP-RAMP: a history pushed after a sampler sleep forgets
+//! what the sleep made wrong. Past the window every held sample is older than
+//! the axis says, so the samples go; past [`SLEEP_GAP_MS`] the average starts
+//! again at the first value after the wake, so no line ramps from a reading
+//! taken before the sleep.
+//!
 //! The SVG path data is written by hand at two fixed decimals, which bounds the SSE payload.
 
 use std::collections::VecDeque;
 use std::f64::consts::PI;
 use std::fmt::Write as _;
+use std::time::Instant;
 
 use spline1d::Spline;
 
 /// The smoothing time constant: a step reaches 63.2% after one second at any
 /// interval.
 pub const SMOOTHING_TAU_MS: f64 = 1000.0;
+
+/// DEF-GRAPH-160-SLEEP-RAMP: a push this long after the previous one, or two
+/// intervals when that is longer, follows a sampler sleep. A slow pass, which
+/// pushes the process histories, is under 10 s ([`TAIL_SLOTS`]).
+pub const SLEEP_GAP_MS: u64 = 10_000;
+
+/// ACC-GRAPH-241-UNKNOWN-START: the share of the plot width the first level is
+/// held left of the first sample, fading out.
+pub const HELD_SHARE: f64 = 0.2;
 
 /// The default time every graph spans: 3 minutes (ACC-VIEW-110-TIME-AXIS).
 pub const WINDOW_MS: u64 = 180_000;
@@ -162,12 +186,17 @@ pub const PROC_GRAPH: Size = Size {
 /// interval over 5000 ms is one tick to a pass, `1 / capacity`.
 const TAIL_SLOTS: usize = 6;
 
-/// The two SVG paths one chart needs: the stroked curve and the filled area
-/// below it. Both are empty when the history has fewer than two samples.
+/// The SVG paths one chart needs: the stroked curve and the filled area below
+/// it, and the held first level left of them. All are empty when the history
+/// has fewer than two samples.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ChartPath {
     pub line: String,
     pub area: String,
+    /// ACC-GRAPH-241-UNKNOWN-START: the first level held left of the first
+    /// sample, a flat line and its area; empty once the window is full.
+    pub held_line: String,
+    pub held_area: String,
 }
 
 impl ChartPath {
@@ -178,7 +207,9 @@ impl ChartPath {
     /// a panel chart scrolls between readouts (ACC-GRAPH-98-ANIM-CLOCK,
     /// [`TAIL_SLOTS`]), and the tail holds the smoothed value the curve already
     /// draws. The plot box clips it until the page moves. A process row graph
-    /// draws [`path`] and carries no tail.
+    /// draws [`path`] and carries no tail. Until `samples` fill `slots`, the
+    /// held paths run from [`HELD_SHARE`] of the width left of the first
+    /// vertex to it, at its level (ACC-GRAPH-241-UNKNOWN-START).
     pub fn new(
         samples: &[f64],
         first: u64,
@@ -188,7 +219,8 @@ impl ChartPath {
         min: f64,
         max: f64,
     ) -> Self {
-        let (mut line, start, newest_y) = line(samples, first, slots, width, height, min, max);
+        let (mut line, start, first_y, newest_y) =
+            line(samples, first, slots, width, height, min, max);
         if line.is_empty() {
             return Self::default();
         }
@@ -201,7 +233,20 @@ impl ChartPath {
             "L{:.2} {height:.2}L{start:.2} {height:.2}Z",
             width + tail
         );
-        Self { line, area }
+        let (mut held_line, mut held_area) = (String::new(), String::new());
+        if samples.len() < slots {
+            let from = start - HELD_SHARE * width;
+            push_vertex(&mut held_line, 'M', from, first_y);
+            push_vertex(&mut held_line, 'L', start, first_y);
+            held_area = held_line.clone();
+            let _ = write!(held_area, "L{start:.2} {height:.2}L{from:.2} {height:.2}Z");
+        }
+        Self {
+            line,
+            area,
+            held_line,
+            held_area,
+        }
     }
 }
 
@@ -231,8 +276,9 @@ pub fn path(
     line(samples, first, slots, width, height, min, max).0
 }
 
-/// [`path`], the x of its first vertex, where the area closes, and the y of
-/// its newest vertex, where [`ChartPath::new`] anchors its tail.
+/// [`path`], the x and y of its first vertex, where the area closes and the
+/// held level starts, and the y of its newest vertex, where
+/// [`ChartPath::new`] anchors its tail.
 fn line(
     samples: &[f64],
     first: u64,
@@ -241,7 +287,7 @@ fn line(
     height: f64,
     min: f64,
     max: f64,
-) -> (String, f64, f64) {
+) -> (String, f64, f64, f64) {
     if samples.len() < 2
         || !width.is_finite()
         || width < 1.0
@@ -251,10 +297,10 @@ fn line(
         || !max.is_finite()
         || max <= min
     {
-        return (String::new(), 0.0, 0.0);
+        return (String::new(), 0.0, 0.0, 0.0);
     }
     if samples.iter().any(|value| !value.is_finite()) {
-        return (String::new(), 0.0, 0.0);
+        return (String::new(), 0.0, 0.0, 0.0);
     }
     let full = samples.len() >= slots;
     let slots = slots.max(samples.len());
@@ -275,15 +321,15 @@ fn line(
         Spline::pchip(&at, samples)
     });
     let mut path = String::with_capacity(knots.len() * steps * 14);
-    let start = x(knots[0] as f64);
-    push_vertex(&mut path, 'M', start, y(samples[knots[0]]));
+    let (start, start_y) = (x(knots[0] as f64), y(samples[knots[0]]));
+    push_vertex(&mut path, 'M', start, start_y);
     for pair in knots.windows(2) {
         let (from, to) = (pair[0] as f64, pair[1] as f64);
         if let Some(spline) = &spline {
             for step in 1..steps {
                 let at = from + (to - from) * step as f64 / steps as f64;
                 let Some(value) = spline.interpolate(&at) else {
-                    return (String::new(), 0.0, 0.0);
+                    return (String::new(), 0.0, 0.0, 0.0);
                 };
                 push_vertex(&mut path, 'L', x(at), y(value));
             }
@@ -291,7 +337,7 @@ fn line(
         push_vertex(&mut path, 'L', x(to), y(samples[pair[1]]));
     }
     // The newest knot is the last vertex, at the right edge.
-    (path, start, y(samples[samples.len() - 1]))
+    (path, start, start_y, y(samples[samples.len() - 1]))
 }
 
 /// Append `command` and the vertex `x y`, each as `{:.2}` writes it.
@@ -368,6 +414,9 @@ pub struct History {
     pushed: u64,
     /// The window this history spans; `None` is [`WINDOW_MS`] via [`capacity`].
     window_ms: Option<u64>,
+    /// When the last value was pushed, which tells a sleep from an interval
+    /// (DEF-GRAPH-160-SLEEP-RAMP).
+    last: Option<Instant>,
 }
 
 impl History {
@@ -395,11 +444,28 @@ impl History {
     /// Record one tick taken `update_ms` after the previous one. `None` is a
     /// value the collector could not read and is skipped, never drawn as zero.
     /// The first sample seeds the average; after that each sample moves it by
-    /// `alpha = 1 - exp(-update_ms / 1 s)`.
+    /// `alpha = 1 - exp(-update_ms / 1 s)`. A value pushed after a sleep longer
+    /// than the window drops every held sample, and one after a sleep longer
+    /// than [`SLEEP_GAP_MS`] seeds the average again (DEF-GRAPH-160-SLEEP-RAMP).
     pub fn push(&mut self, value: Option<f64>, update_ms: u64) {
+        self.push_at(value, update_ms, Instant::now());
+    }
+
+    /// [`History::push`] at `now`, which a test moves past a sleep.
+    fn push_at(&mut self, value: Option<f64>, update_ms: u64, now: Instant) {
         let Some(value) = value.filter(|value| value.is_finite()) else {
             return;
         };
+        if let Some(last) = self.last {
+            let gap = now.saturating_duration_since(last).as_millis() as u64;
+            if gap > window(self.window_ms.unwrap_or(WINDOW_MS), update_ms) {
+                self.samples.clear();
+                self.ema = None;
+            } else if gap > SLEEP_GAP_MS.max(2 * update_ms) {
+                self.ema = None;
+            }
+        }
+        self.last = Some(now);
         let smoothed = smooth(self.ema, value, update_ms);
         self.ema = Some(smoothed);
         self.capacity = capacity(self.window_ms.unwrap_or(WINDOW_MS), update_ms);
@@ -1439,6 +1505,84 @@ mod tests {
             "{}",
             chart.area
         );
+    }
+
+    /// ACC-GRAPH-241-UNKNOWN-START: until the window is full the first drawn
+    /// level is held flat for a fifth of the width left of the first vertex,
+    /// past the plot's left edge when the line starts near it, and its area
+    /// closes at the floor; a full window holds nothing.
+    #[test]
+    fn a_partial_history_holds_its_first_level_left() {
+        let width = 467.0;
+        for (samples, slots) in [
+            (vec![10.0, 20.0], 960),
+            (vec![60.0, 20.0, 35.0], 4),
+            (vec![0.0, 5.0], 720),
+            (vec![50.0; 700], 720),
+        ] {
+            let chart = ChartPath::new(&samples, 0, slots, width, 28.0, 0.0, 100.0);
+            let (x0, y0) = points(&chart.line)[0];
+            let held = points(&chart.held_line);
+            assert_eq!(held.len(), 2, "{}", chart.held_line);
+            assert_eq!(held[0].0 < 0.0, samples.len() == 700, "{held:?}");
+            assert!((held[1].0 - x0).abs() < 0.01 && held[1].1 == y0, "{held:?}");
+            assert!((held[1].0 - held[0].0 - width * HELD_SHARE).abs() < 0.01);
+            assert_eq!(held[0].1, y0, "the held line is flat");
+            assert!(
+                chart.held_area.starts_with(&chart.held_line)
+                    && chart
+                        .held_area
+                        .ends_with(&format!("L{:.2} 28.00Z", held[0].0)),
+                "{}",
+                chart.held_area
+            );
+        }
+        let full = ChartPath::new(&[10.0, 20.0, 30.0], 0, 3, width, 28.0, 0.0, 100.0);
+        assert!(!full.line.is_empty());
+        assert!(full.held_line.is_empty() && full.held_area.is_empty());
+        assert_eq!(
+            ChartPath::new(&[10.0], 0, 960, width, 28.0, 0.0, 100.0),
+            ChartPath::default()
+        );
+    }
+
+    /// DEF-GRAPH-160-SLEEP-RAMP: a push after a sleep longer than the window
+    /// keeps only the new value; one after a sleep longer than
+    /// [`SLEEP_GAP_MS`] keeps the samples and seeds the average again; an
+    /// interval or a slow pass smooths as before.
+    #[test]
+    fn a_sleep_drops_what_it_made_wrong() {
+        let start = Instant::now();
+        let at = |ms: u64| start + std::time::Duration::from_millis(ms);
+        let mut history = History::new();
+        history.push_at(Some(5.0), 250, at(0));
+        history.push_at(Some(5.0), 250, at(250));
+        let woke = 250 + WINDOW_MS + 1000;
+        history.push_at(Some(80.0), 250, at(woke));
+        assert_eq!(history.len(), 1);
+        assert_eq!(history.ema(), Some(80.0));
+        assert!(history.chart(CPU_HISTORY, 0.0, 100.0).line.is_empty());
+
+        let woke = woke + SLEEP_GAP_MS + 1000;
+        history.push_at(Some(30.0), 250, at(woke));
+        assert_eq!(history.len(), 2);
+        assert_eq!(
+            history.ema(),
+            Some(30.0),
+            "the average ramps from before the sleep"
+        );
+        assert_eq!(history.samples, [80.0, 30.0]);
+
+        // A 5 s slow pass is an interval, not a sleep.
+        history.push_at(Some(70.0), 250, at(woke + 5000));
+        assert_eq!(history.ema(), Some(smooth(Some(30.0), 70.0, 250)));
+        assert_eq!(history.len(), 3);
+
+        // A row graph's 20 s window drops its samples after a 30 s sleep.
+        let mut row = History::with_window(PROC_WINDOW_MS);
+        row.push_at(Some(40.0), 250, at(0));
+        row.push_at(Some(10.0), 250, at(30_000));
+        assert_eq!((row.len(), row.ema()), (1, Some(10.0)));
     }
 
     /// DEF-GRAPH-125-TAIL-GAP: the tail covers the page's whole scroll, one slow

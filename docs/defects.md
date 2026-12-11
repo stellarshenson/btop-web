@@ -1069,6 +1069,24 @@ Line graphs, sparklines and history charts: interpolation, marks, scale and obst
   - root-cause: 2026-10-31T00:09:38Z @kj SlowPass::apply lets a device with no held chart keep the chart its tick built, so the next slow pass's path is one tick further left while the svg's phase restarts
   - log: 2026-10-31T00:09:38Z @kj added
   - log: 2026-10-31T16:22:26Z @kj closed; reason: measured on both builds
+- [x] `DEF-GRAPH-160-SLEEP-RAMP` **Plots ramp from a sample taken before the sampler slept** - MAJOR; A history keeps its samples and its 1 s average across a sampler sleep, so the first samples after a wake are smoothed from a value read before it and drawn one slot later: the owner's memory and process lines climbed from a container-boot sample 29 minutes old
+  - evidence: wf_940fbb6e-d8c verify: S5 mem 45.0 to 47.0 and proc 33.2 to 52.2 in one step; 78 s park wakes to no pre-sleep chart, first frame 25 ms; 20 s park keeps samples; tests a_park_past_the_window and a_record_skips_the_first_pass; review SHIP
+  - related: ACC-GRAPH-241-UNKNOWN-START
+  - root-cause: 2026-12-11T09:16:17Z @kj GET / with no stream calls Wake::request (routes/dashboard.rs:189-190), so the sampler runs one tick that pushes into every History (cpu.rs:258-259 and 500-501, mem.rs:220-222, proc.rs:929-932, net.rs:311-324), then parks; the park path (collector/mod.rs:1378-1402) resets only the readout Ema, and History::push (chart.rs:399-408) keeps the samples from before the sleep and smooths each sample after the wake from their average, one slot apart, with no record of the gap. The platform self-test curls 127.0.0.1:7681/ at container boot (/galaxalab/bin/start-platform.d/98_self_test.sh:35, 08:48:43), so the owner's history began with a boot-time sample (container memory about 0 percent, about 28 processes) and each line climbed from it when the page opened at about 09:17:30; GPU had no reading in that tick (the first sweep had not landed) and starts level
+  - repro: start btop-web --readonly --port 0, GET / once with no stream, start 100 sleep processes and hold 16 GiB, wait 60 s, open the page: the process line starts at the old count and climbs, memory ramps over about 1 s
+  - test-tags: FUNCTIONAL
+  - log: 2026-12-11T09:16:11Z @kj added
+  - log: 2026-12-11T09:16:17Z @kj root-cause recorded; reason: the mechanism spans the request path, the park path, the history push and the external boot probe, each with its line
+  - log: 2026-12-11T10:49:37Z @kj review round 1: after a park longer than the chart window, frames before the first post-wake push show pre-sleep charts then blank; taken into this defect's fix; reason: ACC-PERF-142-WAKE-FAST's recorded mechanism already says the sleep clears the sample rings, so clearing every chart after a park longer than the window keeps that criterion
+  - log: 2026-12-11T11:44:48Z @kj closed
+- [x] `DEF-GRAPH-161-NET-ZERO` **Network plots start at 0 B/s on every server start** - MINOR; The first network sample after a start divides the byte counters by the time since the Unix epoch, about 0 B/s, and that value seeds both network histories, so the download and upload lines rise from 0 to the first measured rate on every start
+  - evidence: wf_73aea266-617 and wf_940fbb6e-d8c verify: first network vertices 3.44/1.41 and 3.83/4.65 percent, not 0, on fresh start and S5; readout keeps btop's first rate; make ci 440 passed; review round 2 SHIP
+  - related: ACC-GRAPH-241-UNKNOWN-START
+  - root-cause: 2026-12-11T09:16:34Z @kj net.rs:274-276 starts state.timestamp_ms at 0, so the first dt_ms spans the epoch (btop's own first-sample rule, kept for the readout), and net.rs:309-324 pushes that rate into down_history and up_history like any other; the 1 s average then climbs from it over about 1 s
+  - repro: start btop-web --readonly --port 0 and open the page at once: the first vertex of both network paths reads 0.0 percent of the axis and the next vertices climb; seen in all five scenarios of tmp/workflows/plot-cmd/scratch
+  - test-tags: FUNCTIONAL
+  - log: 2026-12-11T09:16:34Z @kj added
+  - log: 2026-12-11T11:44:48Z @kj closed
 
 ## Theme `THEME`
 

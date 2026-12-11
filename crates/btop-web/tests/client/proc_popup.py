@@ -199,10 +199,10 @@ def main():
         assert box["width"] > 0 and box["height"] > 0
         if len(sys.argv) > 2:
             page.screenshot(path=sys.argv[2])
-        # DEF-VIEW-122-POPUP-COPY: the copy chip returns to rest as the top bar's does.
+        # DEF-VIEW-122-POPUP-COPY: the copy icon returns to rest as the top bar's does.
         page.click(".pd-copy")
         page.wait_for_selector(".pd-copy.copied", timeout=2000)
-        page.wait_for_selector(".pd-copy:not(.copied):text-is('copy')", timeout=2000)
+        page.wait_for_selector(".pd-copy:not(.copied)", timeout=2000)
 
         page.keyboard.press("Escape")
         assert page.locator("#proc-detail").is_hidden(), "Escape did not close it"

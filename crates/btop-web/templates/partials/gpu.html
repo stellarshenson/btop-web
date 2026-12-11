@@ -5,7 +5,7 @@
   {% for device in snapshot.gpu.devices %}
   <div class="gpu-lane" data-gpu="{{ loop.index0 }}" data-selected="true">
     <div class="plot-scale" aria-hidden="true"><span class="scale-total">100%</span><span class="scale-mid" style="--at:75">75%</span><span class="scale-mid" style="--at:50">50%</span><span class="scale-mid" style="--at:25">25%</span><span class="scale-zero">0%</span></div>
-    <div class="net-plot" data-chart="gpu" role="img" aria-label="GPU {{ loop.index0 }} utilisation history"><svg class="chart" viewBox="0 0 {{ lane.width }} {{ lane.height }}" preserveAspectRatio="none" aria-hidden="true"><g class="gpu-series g{{ loop.index0 % 3 }}">{% if !device.chart.line.is_empty() %}<path class="area" d="{{ device.chart.area }}"></path><path class="line" d="{{ device.chart.line }}"></path>{% endif %}</g></svg></div>
+    <div class="net-plot" data-chart="gpu" role="img" aria-label="GPU {{ loop.index0 }} utilisation history"><svg class="chart" viewBox="0 0 {{ lane.width }} {{ lane.height }}" preserveAspectRatio="none" aria-hidden="true"><g class="gpu-series g{{ loop.index0 % 3 }}">{% if !device.chart.line.is_empty() %}<path class="area" d="{{ device.chart.area }}"></path><path class="line" d="{{ device.chart.line }}"></path><g class="held" mask="url(#held-fade)"><path class="area" d="{{ device.chart.held_area }}"></path><path class="line" d="{{ device.chart.held_line }}"></path></g>{% endif %}</g></svg></div>
     <div class="net-legend">
       <div class="legend-item" data-gpu="{{ loop.index0 }}" data-selected="true">
         <i class="sw sw-gpu-{{ loop.index0 % 3 }}"></i>

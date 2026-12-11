@@ -120,9 +120,12 @@
 //! computes, with no read of its own; a new watch's histories are replayed from
 //! it. btop starts its rings when the process is selected, so its graph opens
 //! empty; the owner reported that as a defect, so here a popup opens on the
-//! process's history. A sampler that slept with no viewer took no samples: the
-//! samples either side of the sleep sit one slot apart, as on the CPU panel's
-//! chart, whose [`History`] also counts samples and not wall time.
+//! process's history. A sampler that slept with no viewer took no samples:
+//! after a sleep shorter than the window the samples either side of it sit one
+//! slot apart, as on the CPU panel's chart, whose [`History`] also counts
+//! samples and not wall time. A pass more than a window after the last one
+//! clears every record, because each held sample is older than the axis says
+//! (DEF-GRAPH-160-SLEEP-RAMP).
 
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
@@ -140,7 +143,7 @@ use nix::sys::stat::Mode;
 
 use crate::chart::{
     ChartPath, History, NET_PLOT, PROC_COUNT, PROC_GRAPH, PROC_WINDOW_MS, Scale, ScaleFrame,
-    capacity,
+    capacity, window,
 };
 use crate::config::Config;
 
@@ -190,6 +193,9 @@ struct ProcState {
     /// `slow_seq`: it counts one call of [`collect`] each, and this count moves
     /// under the lock that guards the rings, where the frame's comes later.
     slow_seq: u64,
+    /// When the last pass started, which tells a sleep past the window
+    /// (DEF-GRAPH-160-SLEEP-RAMP).
+    last_pass: Option<Instant>,
 }
 
 impl Default for ProcState {
@@ -208,6 +214,7 @@ impl Default for ProcState {
             period_ms: 0,
             window_ms: 0,
             slow_seq: 0,
+            last_pass: None,
         }
     }
 }
@@ -298,7 +305,9 @@ struct CachedProcess {
     sum_graph: RowGraph,
     /// DEF-GRAPH-129-PROC-PLOT: Cpu% and MemB per slow pass, oldest first, over
     /// the chart window; it goes with the pid, and a reused pid clears it. A
-    /// read that fails keeps no sample, so an unread value draws nothing.
+    /// read that fails keeps no sample, so an unread value draws nothing. A
+    /// process's first pass is not recorded: its Cpu% is btop's 0 over no
+    /// interval (ACC-GRAPH-241-UNKNOWN-START).
     record: VecDeque<[f32; 2]>,
 }
 
@@ -695,6 +704,21 @@ pub fn collect(proc_root: &Path, config: &Config) -> ProcSnapshot {
     let mut states = LAST.lock().unwrap_or_else(|error| error.into_inner());
     let state = states.entry(proc_root.to_path_buf()).or_default();
     state.slow_seq += 1;
+    // DEF-GRAPH-160-SLEEP-RAMP: a pass more than the record's span after the
+    // last one follows a sampler sleep, and every recorded sample is older
+    // than the axis says. A slow pass is under 10 s and the window at least
+    // 60 s, so only a sleep gets here.
+    let now = Instant::now();
+    let span = window(config.window_ms(), config.update_ms);
+    if state
+        .last_pass
+        .is_some_and(|last| now.duration_since(last).as_millis() > u128::from(span))
+    {
+        for cached in state.processes.values_mut() {
+            cached.record.clear();
+        }
+    }
+    state.last_pass = Some(now);
     let Some((cputimes, online)) = cpu_times(proc_root) else {
         return ProcSnapshot::default();
     };
@@ -1201,7 +1225,8 @@ fn apply(cached: &mut CachedProcess, stat: Stat, context: &Context) {
     }
     entry.nice = Some(stat.nice);
     entry.threads = Some(stat.threads);
-    if cached.cpu_s == 0 {
+    let first = cached.cpu_s == 0;
+    if first {
         cached.cpu_s = stat.starttime;
         cached.cpu_t = stat.cpu_t;
     }
@@ -1217,6 +1242,11 @@ fn apply(cached: &mut CachedProcess, stat: Stat, context: &Context) {
     });
     cached.cpu_t = stat.cpu_t;
     entry.mem_bytes = Some(stat.mem);
+    // The readout keeps the first pass's 0; the record skips the whole pass,
+    // as the network histories skip their first rate (DEF-GRAPH-161-NET-ZERO).
+    if first {
+        return;
+    }
     // One allocation of exactly the window, kept at it when the window narrows.
     let record = &mut cached.record;
     while record.len() >= context.record_slots {
@@ -1696,6 +1726,8 @@ mod tests {
         copy_tree(&fixture("proc"), &proc_root);
         let config = config();
         assert!(detail(&proc_root, 222).is_none(), "no pass has run");
+        // A process's first pass is not recorded, so one sample takes two.
+        collect(&proc_root, &config);
         collect(&proc_root, &config);
         assert!(
             detail(&proc_root, 99999).is_none(),
@@ -1777,8 +1809,9 @@ mod tests {
         }
         assert_eq!(ring_len(&proc_root, 222), None, "a ring without a request");
 
+        // The first pass is not recorded.
         let first = detail(&proc_root, 222).expect("a listed pid");
-        assert_eq!(ring_len(&proc_root, 222), Some(5));
+        assert_eq!(ring_len(&proc_root, 222), Some(4));
         assert_eq!(first.slow_seq, 5);
         assert!(!first.cpu.chart.line.is_empty());
         assert!(!first.mem.chart.line.is_empty());
@@ -1789,11 +1822,11 @@ mod tests {
         // The mem field of the fixture's stat, not the ceiling's floor of 1 MiB.
         assert_eq!(
             first.mem.scale.label_max,
-            Some(memory_ceiling(record(&proc_root, 222)[4][1].into()) as u64)
+            Some(memory_ceiling(record(&proc_root, 222)[3][1].into()) as u64)
         );
 
         collect(&proc_root, &config);
-        assert_eq!(ring_len(&proc_root, 222), Some(6), "the pass continues it");
+        assert_eq!(ring_len(&proc_root, 222), Some(5), "the pass continues it");
         assert_eq!(detail(&proc_root, 222).expect("listed").slow_seq, 6);
     }
 
@@ -1841,7 +1874,11 @@ mod tests {
         let config = config();
         collect(&proc_root, &config);
         collect(&proc_root, &config);
-        assert_eq!(record(&proc_root, 222).len(), 2);
+        assert_eq!(
+            record(&proc_root, 222).len(),
+            1,
+            "the first pass is skipped"
+        );
 
         let stat = proc_root.join("222/stat");
         let reused = fs::read_to_string(&stat)
@@ -1875,6 +1912,38 @@ mod tests {
             "an exited pid kept its record"
         );
         assert!(detail(&proc_root, 111).is_none());
+    }
+
+    /// ACC-GRAPH-241-UNKNOWN-START and DEF-GRAPH-160-SLEEP-RAMP: a process's
+    /// first pass, a 0 over no interval, leaves its record empty, and a pass
+    /// more than a window after the last one keeps only its own sample.
+    #[test]
+    fn a_record_skips_the_first_pass_and_forgets_a_sleep_past_the_window() {
+        let proc_root = temp_tree("record-start").join("proc");
+        copy_tree(&fixture("proc"), &proc_root);
+        let mut config = config();
+        config.update_ms = 1000;
+        config.window_s = 5;
+        collect(&proc_root, &config);
+        assert!(record(&proc_root, 222).is_empty(), "the first pass's 0");
+        collect(&proc_root, &config);
+        collect(&proc_root, &config);
+        assert_eq!(record(&proc_root, 222).len(), 2);
+
+        let slept =
+            std::time::Duration::from_millis(window(config.window_ms(), config.update_ms) + 1000);
+        {
+            let mut states = LAST.lock().unwrap();
+            let state = states.get_mut(&proc_root).unwrap();
+            state.last_pass = state.last_pass.and_then(|last| last.checked_sub(slept));
+            assert!(state.last_pass.is_some());
+        }
+        collect(&proc_root, &config);
+        assert_eq!(
+            record(&proc_root, 222).len(),
+            1,
+            "a sample from before the sleep"
+        );
     }
 
     /// DEF-GRAPH-129-PROC-PLOT: a process whose stat cannot be read has no value,

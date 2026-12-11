@@ -352,9 +352,9 @@ fn apply_custom_names(devices: &mut [GpuDevice], config: &Config) {
 /// btop's GPU graph history: one utilization sample per device per tick. A
 /// device that disappears loses its history; a new device starts empty. Between
 /// a wake and its first sweep a device has no reading and pushes no sample, and
-/// its history stays, as the other charts' do across a sleep
-/// (DEF-GRAPH-126-GPU-HISTORY). An empty list says nothing of the devices, so
-/// the histories stay then too.
+/// its history stays, as the other charts' do across a sleep shorter than the
+/// window (DEF-GRAPH-126-GPU-HISTORY, [`clear_charts`]). An empty list says
+/// nothing of the devices, so the histories stay then too.
 pub fn attach_charts(proc_root: &Path, devices: &mut [GpuDevice], update_ms: u64, window_ms: u64) {
     if devices.is_empty() {
         return;
@@ -372,6 +372,17 @@ pub fn attach_charts(proc_root: &Path, devices: &mut [GpuDevice], update_ms: u64
         history.push(device.utilization_pct, update_ms);
         device.chart = history.chart(lane, 0.0, 100.0);
     }
+}
+
+/// DEF-GRAPH-160-SLEEP-RAMP: a wake after a park longer than the window drops
+/// every device's history, which would otherwise draw its samples from before
+/// the sleep until the wake's sweep lands; each device starts again at its
+/// next reading.
+pub fn clear_charts(proc_root: &Path) {
+    HISTORY
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+        .remove(proc_root);
 }
 
 /// btop's per-device `gpu_info_supported` (`btop_shared.hpp:112`): every flag

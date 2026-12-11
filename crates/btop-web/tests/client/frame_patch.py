@@ -21,15 +21,15 @@ CLIENT_URL = sys.argv[2] if len(sys.argv) > 2 else None
 
 
 def cpu_record(total, one="10%"):
-    """A complete c1 record: two cores, an aggregate load, a frequency and no
-    temperature."""
+    """A complete c1 record: two cores, an aggregate load, a frequency, no
+    temperature and no chart."""
     fields = [
         "c1", "250", "1000", "1000", "1", str(total), "ok", "ok",
         "M0 0", "M0 0", "61.00", "100%", "Load average, percent of one core",
         one, "20%", "30%", "20%", "10%", "1.25%",
         "3.20 GHz", "", "4", "Test CPU", "8", "", "2", "",
         "cpu4", "42.4", "42", "cpu9", "", "",
-        "", "",
+        "", "", "", "",
     ]
     return "|".join(fields)
 
@@ -53,7 +53,7 @@ def mem_record():
         "swap", "0.1 / 2 GiB", "5%", "swap", "",
         "1",
         "data\\|disk", "12%", "1.00 TB", "63", "63%", "630 GB", "37", "37%", "370 GB",
-        "limit",
+        "", "", "limit",
         "", "",
     ]
     return "|".join(fields)

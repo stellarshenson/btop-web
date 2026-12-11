@@ -825,6 +825,16 @@ async fn tip_texts_have_one_source_on_the_page() {
         [""; 5]
     );
     assert_eq!(fields[fields.len() - 3], "host", "the mem record's tip set");
+    // ACC-GRAPH-241-UNKNOWN-START: the held paths ride before what a page of
+    // the previous release reads from the end, the cpu record's history paths
+    // and the mem record's tip set.
+    let held = |fields: &[&str], at: usize| {
+        let (line, area) = (fields[fields.len() - at], fields[fields.len() - at + 1]);
+        line.starts_with('M') && area.starts_with(line) && area.ends_with('Z')
+    };
+    let cpu_fields: Vec<&str> = cpu.split('|').collect();
+    assert!(held(&cpu_fields, 4), "the cpu record's held paths: {cpu}");
+    assert!(held(&fields, 5), "the mem record's held paths: {mem}");
     let at = page
         .find(r#"<div id="tips" hidden"#)
         .expect("the page renders no #tips");
@@ -957,7 +967,7 @@ async fn network_plots_draw_in_a_series_group() {
         for (tag, inner) in plots {
             assert!(
                 inner.contains(r#"<g class="series"><path class="area""#)
-                    && inner.trim_end().ends_with("</path></g></svg>"),
+                    && inner.trim_end().ends_with("</path></g></g></svg>"),
                 "{tag}: {inner}"
             );
         }
@@ -1682,9 +1692,11 @@ async fn gpu_panel_draws_one_lane_per_device() {
                 plots[0].1.contains(&view_box),
                 "{name}: lane {index} {view_box}"
             );
+            // The series group, and the held level inside it on a lane with a
+            // curve (ACC-GRAPH-241-UNKNOWN-START).
             assert_eq!(
                 plots[0].1.matches("<g ").count(),
-                1,
+                1 + usize::from(plots[0].1.contains(r#"<g class="held""#)),
                 "{name}: lane {index} series"
             );
             assert!(
@@ -2828,9 +2840,13 @@ async fn proc_tile_carries_the_count_graph_and_the_facts() {
                 r#"<g class="series"><path class="area" d="{}"></path>"#,
                 snapshot.proc.chart.area
             ),
+            // ACC-GRAPH-241-UNKNOWN-START: the held level follows, inside the
+            // group, so a scale change moves it with the curve.
             format!(
-                r#"<path class="line" d="{}"></path></g>"#,
-                snapshot.proc.chart.line
+                r#"<path class="line" d="{}"></path><g class="held" mask="url(#held-fade)"><path class="area" d="{}"></path><path class="line" d="{}"></path></g></g>"#,
+                snapshot.proc.chart.line,
+                snapshot.proc.chart.held_area,
+                snapshot.proc.chart.held_line
             ),
             format!(
                 r#"top <b data-w="1000%">{}%</b> <b>{}</b>"#,
@@ -5499,7 +5515,8 @@ async fn proc_detail_serves_one_process_from_the_recorded_tree() {
     const TREE: &str = "tests/fixtures/proc-gpu/proc";
     let mut config = Config::load(None).expect("config");
     config.proc_root = Path::new(env!("CARGO_MANIFEST_DIR")).join(TREE);
-    let snapshot = recorded_snapshot_with(TREE, 2, config.clone());
+    // A process's first pass is not recorded, so two samples take three passes.
+    let snapshot = recorded_snapshot_with(TREE, 3, config.clone());
     let (_sender, receiver) = watch::channel(Some(Arc::new(Frame::new(snapshot))));
     let mut state = AppState::new(receiver, true, false);
     state.config = watch::Sender::new(config.clone());
@@ -5574,8 +5591,8 @@ async fn proc_detail_serves_one_process_from_the_recorded_tree() {
     // ACC-VIEW-223-TIP-MINIMAL drops the sources DEF-VIEW-115 corrected.
     assert_eq!(first.matches("without its children").count(), 3, "{first}");
     assert!(!first.contains("the table's Cpu%"), "{first}");
-    // DEF-VIEW-124-POPUP-CHIPS: the section labels are plain text; COPY stays a
-    // chip.
+    // DEF-VIEW-124-POPUP-CHIPS: the section labels are plain text; the copy
+    // control stays a chip.
     assert!(!first.contains("chip-fact"), "{first}");
     for label in ["CPU", "Memory", "GPU 0", "command"] {
         assert!(
@@ -5583,7 +5600,46 @@ async fn proc_detail_serves_one_process_from_the_recorded_tree() {
             "{label}: {first}"
         );
     }
-    assert!(first.contains(r#"class="chip chip-copy pd-copy up">copy<"#));
+    // ACC-VIEW-242-CMD-LINE: the label, the copy icon and the command, in that
+    // order in one row; the icon is the top bar's (ACC-VIEW-182-COPY-JSON),
+    // named by its label and tooltip, with no word, and sits beside the code
+    // element app.js replaces, never inside it.
+    let row = &first[first
+        .find(r#"<div class="pd-command">"#)
+        .expect("command row")..];
+    let icon = &row[row.find(r#"<svg class="copy-icon""#).expect("copy icon")..];
+    let icon = &icon[..icon.find("</svg>").expect("icon end") + "</svg>".len()];
+    let page = String::from_utf8(get(&app, "/").await.2).expect("utf-8 page");
+    assert!(
+        page.contains(icon),
+        "the popup icon is not the top bar's: {icon}"
+    );
+    let mut at = 0;
+    for part in [
+        r#"<span class="pd-label">command</span>"#,
+        r#"<button type="button" class="chip chip-copy pd-copy" aria-label="Copy command" data-tip="Copy command">"#,
+        icon,
+        "</button></div>",
+        r#"<code class="pd-cmd">"#,
+    ] {
+        at += row[at..]
+            .find(part)
+            .unwrap_or_else(|| panic!("{part}: {row}"))
+            + part.len();
+    }
+    assert!(!row.contains(">copy<"), "the word COPY: {row}");
+    // ACC-GRAPH-241-UNKNOWN-START: a partial history holds its first level
+    // under the page's fade mask, after the measured paths.
+    assert!(page.contains(r#"<mask id="held-fade""#), "no fade mask");
+    for chart in ["proc-detail-cpu", "proc-detail-mem"] {
+        let plot = &first[first.find(chart).expect("plot")..];
+        assert!(
+            plot[..plot.find("</svg>").expect("svg")].contains(
+                r#"</path><g class="held" mask="url(#held-fade)"><path class="area" d="M"#
+            ),
+            "{chart}: {first}"
+        );
+    }
 
     // The whole command line, past btop's 1000 bytes, as text.
     assert!(first.contains("tail-marker.usd"), "{first}");
