@@ -45,7 +45,7 @@ Open <http://127.0.0.1:40290>.
 |---|---|
 | `--port PORT` | listening port, 0 for a kernel-chosen port; default 40290 |
 | `--tls-cert PATH`, `--tls-key PATH` | serve the page over TLS 1.3 with this PEM certificate and key; both or neither; without them the page is plain HTTP |
-| `--readonly` | refuse every mutating request; without it the server is read-write |
+| `--readonly` | refuse every mutating request, except the CONFIG update rate with `--allow-refresh-rate`; without it the server is read-write |
 
 `btop-web --help` lists every flag. [docs/usage.md](https://github.com/stellarshenson/btop-web/blob/main/docs/usage.md) holds the rest: configuration, modes, the config menu, endpoints and the JSON schema, the Python client, performance, development and the repository layout.
 

@@ -230,7 +230,8 @@ pub enum Control {
     /// Two submit chips, `True` and `False`.
     Bool,
     /// A number input; the parser and [`Config::validate`] decide acceptance.
-    Int { min: i64, max: i64 },
+    /// `max` is `None` when the value has no upper limit.
+    Int { min: i64, max: Option<i64> },
     /// A house-chip group of `(value, label)` pairs, written bare like an int.
     Chips(&'static [(&'static str, &'static str)]),
     /// A text input, written as a quoted string.
@@ -324,7 +325,7 @@ const fn text(page: &'static str, key: &'static str, help: &'static str) -> Serv
 
 const MEBIBITS: Control = Control::Int {
     min: 0,
-    max: i32::MAX as i64,
+    max: Some(i32::MAX as i64),
 };
 
 /// The server options in page order and, within a page, btop's menu order.
@@ -338,10 +339,7 @@ pub const SERVER_OPTIONS: [ServerOption; 42] = [
     option(
         "general",
         "update_ms",
-        Control::Int {
-            min: 100,
-            max: 86_400_000,
-        },
+        Control::Int { min: 50, max: None },
         "Time between samples, in milliseconds",
     ),
     option(
@@ -412,7 +410,7 @@ pub const SERVER_OPTIONS: [ServerOption; 42] = [
         "net_floor",
         Control::Int {
             min: 0,
-            max: i32::MAX as i64,
+            max: Some(i32::MAX as i64),
         },
         "Lowest network plot scale, in Mbit/s",
     ),
@@ -421,7 +419,7 @@ pub const SERVER_OPTIONS: [ServerOption; 42] = [
         "net_fall",
         Control::Int {
             min: 1,
-            max: 86_400,
+            max: Some(86_400),
         },
         "Seconds before the scale falls; plots ignore it",
     ),
@@ -636,6 +634,11 @@ pub struct Config {
     /// ACC-SAFE-12-READONLY: refuse every request method that can change
     /// state. Set by the `--readonly` flag, off by default.
     pub readonly: bool,
+    /// ACC-CONF-238-ALLOW-FLAG: with `readonly`, admit exactly one mutating
+    /// request, `POST /config` with `update_ms`; it applies in memory and is
+    /// never saved. Set by `--allow-refresh-rate`; off by default, and it
+    /// changes nothing without `readonly`.
+    pub allow_refresh_rate: bool,
     /// btop `show_swap`: swap values and rows.
     pub show_swap: bool,
     /// btop `swap_disk`: a synthetic swap disk after the first disk.
@@ -876,6 +879,7 @@ impl Config {
             proc_root: PathBuf::from("/proc"),
             theme: 0,
             readonly: false,
+            allow_refresh_rate: false,
             show_swap: true,
             swap_disk: true,
             show_disks: true,
@@ -1241,9 +1245,11 @@ impl Config {
                 }
             }
         }
-        if !(100..=86_400_000).contains(&self.update_ms) {
+        // ACC-CONF-236-UPDATE-RATE: 50 ms is the floor and there is no
+        // ceiling; 250 ms stays the default.
+        if self.update_ms < 50 {
             return Err(ConfigError::Validation(format!(
-                "update_ms must be in 100..=86400000, got {}",
+                "update_ms must be at least 50, got {}",
                 self.update_ms
             )));
         }
@@ -1942,8 +1948,7 @@ proc_filter_kernel = True
         assert!(config.show_swap);
         assert_eq!(config.theme_id(), "gruvbox");
         for (key, value) in [
-            ("update_ms", "50"),
-            ("update_ms", "86400001"),
+            ("update_ms", "49"),
             ("net_download", "-1"),
             ("net_download", "1.5"),
             ("show_swap", "yes"),
@@ -1960,6 +1965,32 @@ proc_filter_kernel = True
             assert!(config.set(key, value).is_err(), "{key} = {value}");
             assert_eq!(config, before, "{key} = {value}");
         }
+    }
+
+    /// ACC-CONF-236-UPDATE-RATE: 50 ms is the lowest accepted rate, any higher
+    /// value is accepted with no ceiling, 250 ms stays the default, and the
+    /// menu's number input carries no maximum.
+    #[test]
+    fn update_rate_has_a_floor_of_fifty_and_no_ceiling() {
+        assert_eq!(DEFAULT_UPDATE_MS, 250);
+        for value in ["50", "86400001", "40000000"] {
+            let mut config = Config::defaults();
+            config.set("update_ms", value).expect(value);
+            assert_eq!(config.update_ms, value.parse::<u64>().unwrap());
+            config.validate().expect(value);
+        }
+        // The file, the environment and the flag all end in validate, so one
+        // refused value is refused at every site.
+        let mut config = Config::defaults();
+        let error = config.set("update_ms", "49").unwrap_err().to_string();
+        assert!(error.contains("at least 50"), "{error}");
+        config.update_ms = 49;
+        let error = config.validate().unwrap_err().to_string();
+        assert!(error.contains("at least 50"), "{error}");
+        assert_eq!(
+            server_option("update_ms").expect("the option").control,
+            Control::Int { min: 50, max: None }
+        );
     }
 
     #[test]

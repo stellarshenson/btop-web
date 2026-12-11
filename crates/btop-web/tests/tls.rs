@@ -85,7 +85,7 @@ async fn start_agent(dir: &Path) -> Agent {
         .expect("free loopback port");
     let addr = listener.local_addr().expect("bound address");
     let (sender, receiver) = watch::channel(Some(Arc::new(Frame::new(fixture_snapshot()))));
-    let mut state = AppState::new(receiver, true);
+    let mut state = AppState::new(receiver, true, false);
     state.access_key = Some(KEY.into());
     let app = btop_web::routes::agent_router(state);
     tokio::spawn(tls::serve(listener, app, config, std::future::pending()));

@@ -73,7 +73,7 @@ The file uses btop's `key = value` dialect, and `#` starts a comment.
 | `connect_key` | - | - | `NAME=/PATH` or `NAME=fd:N`, the access key for each client agent |
 | `tls_cert`, `tls_key` | generated pair (agent) | - | the listeners' PEM certificate and key; both or neither; the agent listener generates and reuses one, the page listener serves TLS only with the pair |
 | `theme` | `0` | - | first-paint theme |
-| `update_ms` | `250` | `BTOP_WEB_UPDATE_MS` | sample interval in ms; btop's is 2000 |
+| `update_ms` | `250` | `BTOP_WEB_UPDATE_MS` | sample interval in ms, at least 50 with no upper limit; btop's is 2000 |
 | `window_s` | `180` | - | chart span in seconds: 60, 120, 180, 300 or 600 |
 | `smoothing` | `M` | - | time constant of the live readouts' exponential moving average: `S` 1 s, `M` 2 s or `L` 4 s; the plots keep their own fixed 1 s average, and the process table, the Processes tile and `/events.json` are not smoothed |
 | `proc_root` | `/proc` | `BTOP_WEB_PROC_ROOT` | collector root |
@@ -86,11 +86,12 @@ Unknown keys are ignored; an invalid value stops startup with file and line. Oth
 |---|---|
 | `-c, --config PATH` | read PATH after the embedded defaults |
 | `--port PORT` | listening port, 0 for a kernel-chosen port; outranks the `listen` key's port; an invalid value stops startup naming `--port` |
-| `-d, --debug`; `-f, --filter TEXT`; `-u, --update MS` | debug log; initial process filter; interval 100 to 86400000 ms |
+| `-d, --debug`; `-f, --filter TEXT`; `-u, --update MS` | debug log; initial process filter; interval at least 50 ms |
 | `--theme N` | 0 Default, 1 Everforest Medium, 2 Flexoki, 3 Gruvbox, 4 Solarized, 5 Synthwave, 6 Terracotta, 7 Ultraviolet, 8 Cyberpunk, 9 Steel; any other value stops startup |
 | `--proc-view VIEW` | `top`, `all` or `tree`; a stored choice outranks it, else `tree` when `proc_tree` is set, else `top`; an invalid or missing value exits 2 |
 | `--title TEXT` | tab title, default `btop-web`; blank or missing exits 2 |
-| `--readonly` | refuse every mutating request; without it the server is read-write |
+| `--readonly` | refuse every mutating request, except the CONFIG update rate with `--allow-refresh-rate`; without it the server is read-write |
+| `--allow-refresh-rate` | with `--readonly`, apply the CONFIG menu's update rate in memory until restart and save nothing; without `--readonly` it changes nothing |
 | `--agent`; `--client` | telemetry only, or the dashboard from `--connect` agents; the two are exclusive |
 | `--connect NAME=URL` | `NAME=http://HOST:PORT`; repeats; client mode; a bad name or URL stops startup |
 | `--tls-cert PATH`; `--tls-key PATH`; `--tls-cert-fd N`; `--tls-key-fd N` | the listeners' PEM pair, from a path or an inherited descriptor; both or neither; without them the agent listener generates and reuses its own, and the page listener keeps plain HTTP |
@@ -121,7 +122,8 @@ CONFIG opens seven pages: general, cpu, gpu, mem, net, proc and layout.
 
 - **Display options** - theme, mode, pause, motion, GPU, process view, tree depth, sort and layout; stored per browser; a layout reset
 - **Server options** - 41 keys; each option is a form, validated and applied in two ticks; `proc_sorting` and `proc_reversed` order sibling rows in the JSON stream and break ties in the page's sort, and `theme` and `proc_tree` apply at the next page load of a viewer with no stored choice
-- **`--readonly`** - the options show as text and every mutating request gets 403
+- **`--readonly`** - the options show as text and every mutating request gets 403, except the CONFIG update rate with `--allow-refresh-rate`
+- **`--readonly --allow-refresh-rate`** - the update rate alone stays a form; its POST applies until restart, never writes btop-web.conf, and the browser stores it and sends it again on the next page load
 - **File write** - one line rewritten in `$XDG_CONFIG_HOME/btop-web/btop-web.conf`, or `~/.config/btop-web/btop-web.conf` when unset; a temp file and a rename; without a resolvable home a change ends at restart
 - **Origin** - a mismatched `Origin` gets 403
 - **btop file** - `btop.conf` is the baseline and is never written
@@ -280,4 +282,4 @@ The crate holds the collectors, routes, templates and assets; the support files 
 ## Exposure
 
 > [!WARNING]
-> btop-web has no authentication for the page and binds loopback by default. The page shows process names, command lines, users and endpoints. Remote access needs access control, which the page listener's own TLS 1.3 does not provide. By default anyone who reaches the page can change options and the btop-web.conf file; `--readonly` refuses those changes but adds no authentication. The page listener serves TLS 1.3 when given a certificate pair with `--tls-cert` and `--tls-key`, in standalone and client mode, and still has no authentication; without the pair it serves plain HTTP. Agent-to-client traffic carries TLS 1.3 and an access key; a viewer of the page carries neither.
+> btop-web has no authentication for the page and binds loopback by default. The page shows process names, command lines, users and endpoints. Remote access needs access control, which the page listener's own TLS 1.3 does not provide. By default anyone who reaches the page can change options and the btop-web.conf file; `--readonly` refuses those changes, except the CONFIG update rate with `--allow-refresh-rate`, but adds no authentication. The page listener serves TLS 1.3 when given a certificate pair with `--tls-cert` and `--tls-key`, in standalone and client mode, and still has no authentication; without the pair it serves plain HTTP. Agent-to-client traffic carries TLS 1.3 and an access key; a viewer of the page carries neither.

@@ -69,7 +69,7 @@ Options:
       --default-config  Print the embedded default configuration and exit
   -d, --debug           Log at debug level
   -f, --filter <TEXT>   Initial process filter, shown in the filter input
-  -u, --update <MS>     Sampling interval in milliseconds, 100 to 86400000
+  -u, --update <MS>     Sampling interval in milliseconds, at least 50
                         (default 250)
       --theme <N>       Theme number: 0 Default, 1 Everforest Medium,
                         2 Flexoki, 3 Gruvbox, 4 Solarized, 5 Synthwave,
@@ -79,11 +79,19 @@ Options:
                         choice: top, all or tree (default tree when btop's
                         proc_tree is True, otherwise top)
       --title <TEXT>    Page title in the browser tab (default btop-web)
-      --readonly        Refuse every mutating request. Without it, config menu
-                        edits are saved to btop-web.conf at
+      --readonly        Refuse every mutating request, except the CONFIG
+                        update rate with --allow-refresh-rate. Without it,
+                        config menu edits are saved to btop-web.conf at
                         $XDG_CONFIG_HOME/btop-web/btop-web.conf, or at
                         ~/.config/btop-web/btop-web.conf when XDG_CONFIG_HOME
                         is unset; btop.conf is never written
+      --allow-refresh-rate
+                        With --readonly, let the CONFIG menu change this run's
+                        sampling rate in memory; it applies until restart, and
+                        btop-web.conf is never written; this browser remembers
+                        the rate and re-sends it on the next load. Without
+                        --readonly the menu already saves, so the flag changes
+                        nothing
   -h, --help            Print this help and exit
   -v, --version         Print the version and exit
 
@@ -107,6 +115,7 @@ fn main() -> Result<()> {
 async fn run() -> Result<()> {
     let mut config_path: Option<PathBuf> = None;
     let mut readonly = false;
+    let mut allow_refresh_rate = false;
     let mut debug = false;
     let mut update_ms: Option<u64> = None;
     let mut port: Option<u16> = None;
@@ -150,8 +159,8 @@ async fn run() -> Result<()> {
                 let millis: u64 = value.parse().map_err(|_| {
                     anyhow::anyhow!("-u/--update expects milliseconds, got `{value}`")
                 })?;
-                if !(100..=86_400_000).contains(&millis) {
-                    anyhow::bail!("-u/--update must be in 100..=86400000, got {millis}");
+                if millis < 50 {
+                    anyhow::bail!("-u/--update must be at least 50, got {millis}");
                 }
                 update_ms = Some(millis);
             }
@@ -319,6 +328,7 @@ async fn run() -> Result<()> {
                 ));
             }
             "--readonly" => readonly = true,
+            "--allow-refresh-rate" => allow_refresh_rate = true,
             "-h" | "--help" => {
                 print!("{USAGE}");
                 return Ok(());
@@ -349,6 +359,7 @@ async fn run() -> Result<()> {
     let mut config = Config::load_with_web(config_path.as_deref(), web_config.as_deref())
         .context("invalid configuration")?;
     config.readonly = readonly;
+    config.allow_refresh_rate = allow_refresh_rate;
     if let Some(millis) = update_ms {
         config.update_ms = millis;
     }
@@ -438,8 +449,16 @@ async fn run() -> Result<()> {
         Some(collector::spawn(config_receiver))
     };
     let mut state = match &sampler {
-        Some(sampler) => AppState::new(sampler.snapshots.clone(), config.readonly),
-        None => AppState::new(snapshot_receiver, config.readonly),
+        Some(sampler) => AppState::new(
+            sampler.snapshots.clone(),
+            config.readonly,
+            config.allow_refresh_rate,
+        ),
+        None => AppState::new(
+            snapshot_receiver,
+            config.readonly,
+            config.allow_refresh_rate,
+        ),
     };
     if let Some(sampler) = &sampler {
         state.wake = Arc::clone(&sampler.wake);

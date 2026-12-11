@@ -151,9 +151,17 @@ pub fn agent_name(query: Option<&str>) -> Option<&str> {
 
 /// ACC-SAFE-12-READONLY is a server boundary, not a UI state: every method
 /// that can change state is refused here, before routing reaches a handler.
+///
+/// ACC-CONF-238-ALLOW-FLAG: with `--readonly --allow-refresh-rate` the guard
+/// admits exactly one mutating request, `POST /config`; `settings::update`
+/// admits only the `update_ms` key and applies it in memory. Every other
+/// mutating method and route stays refused, so ACC-SAFE-12 holds.
 async fn readonly_guard(State(state): State<AppState>, request: Request, next: Next) -> Response {
     let method = request.method();
+    let refresh_rate =
+        state.allow_refresh_rate && method == Method::POST && request.uri().path() == "/config";
     if state.readonly
+        && !refresh_rate
         && method != Method::GET
         && method != Method::HEAD
         && method != Method::OPTIONS

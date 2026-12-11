@@ -518,9 +518,9 @@ impl LiveEvents {
     }
 }
 
-/// ACC-CONF-39-SAMPLE-RATE: with no configured interval the binary samples
-/// every 250 ms; `-u` still overrides it, and the top bar shows the interval
-/// in effect.
+/// ACC-CONF-236-UPDATE-RATE: with no configured interval the binary samples
+/// every 250 ms; `-u` accepts 50 ms and anything above it with no ceiling, and
+/// a value below 50 stops the start naming 50.
 #[test]
 fn default_interval_and_update_flag() {
     let (_server, address) = start(None, &[]);
@@ -532,6 +532,16 @@ fn default_interval_and_update_flag() {
     let (_server, address) = start(None, &["-u", "2000"]);
     let page = page_with(address, ">2000 ms<");
     assert!(page.contains(r#"data-update-ms="2000""#));
+
+    let (_server, address) = start(None, &["-u", "50"]);
+    let page = page_with(address, ">50 ms<");
+    assert!(page.contains(r#"data-update-ms="50""#));
+
+    for args in [&["-u", "49"][..], &["-u", "0"]] {
+        let (code, _, stderr) = run(args);
+        assert_ne!(code, Some(0), "{args:?}: {stderr}");
+        assert!(stderr.contains("50"), "{args:?}: {stderr}");
+    }
 }
 
 /// ACC-CONF-60-VIEW-FLAG: `--proc-view` sets the starting process view; a
@@ -737,6 +747,92 @@ fn config_post_writes_the_web_file_and_leaves_btop_conf_alone() {
     );
 }
 
+/// ACC-CONF-238-ALLOW-FLAG and ACC-CONF-237-RATE-APPLIED: with `--readonly
+/// --allow-refresh-rate` the update-rate row is a form; its POST changes the
+/// running sampler's interval, an already-open events stream follows without a
+/// reload, btop-web.conf is never written, and another key stays refused.
+/// Without the flag the row is text and the POST is refused.
+#[test]
+fn read_only_allow_refresh_rate_applies_the_rate_in_memory() {
+    let xdg = xdg_home("allow-rate");
+    let (_server, address) = start_in(&xdg, None, &["--readonly", "--allow-refresh-rate"]);
+    let page = page_with(address, r#"data-key="update_ms""#);
+    assert!(page.contains(r#"data-rate-remember="1""#), "{page}");
+    assert!(page.contains(r#"hx-post="config""#), "{page}");
+    assert!(
+        page.contains(
+            "the update rate applies in memory until restart and this browser stores it and re-sends it on every page load"
+        ),
+        "{page}"
+    );
+
+    // A viewer connected before the write never reloads.
+    let mut viewer = LiveEvents::open(address);
+    let body = "key=update_ms&value=500";
+    let response = exchange(
+        address,
+        &format!(
+            "POST /config HTTP/1.1\r\nHost: {address}\r\nOrigin: http://{address}\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            body.len()
+        ),
+    )
+    .expect("response");
+    assert!(response.starts_with("HTTP/1.1 200"), "{response}");
+    assert!(
+        response.contains(
+            "applied in memory until restart; this browser stores the rate and re-sends it on every page load"
+        ),
+        "the row does not say the rate lasts until restart and is re-sent: {response}"
+    );
+    let web = xdg.join("btop-web").join("btop-web.conf");
+    assert!(!web.exists(), "a read-only server wrote {}", web.display());
+    // One second drains the transition, then three seconds carry six events
+    // at 500 ms and twelve at the old 250 ms.
+    viewer.read_for(Duration::from_secs(1));
+    let before = viewer.cpu_events();
+    viewer.read_for(Duration::from_secs(3));
+    let events = viewer.cpu_events() - before;
+    assert!(
+        (4..=8).contains(&events),
+        "{events} cpu events in 3 s on the open stream, not the new 500 ms interval"
+    );
+    let page = page_with(address, ">500 ms<");
+    assert!(page.contains(r#"value="500""#), "{page}");
+
+    // Every other mutating key stays refused.
+    let body = "key=theme&value=1";
+    let response = exchange(
+        address,
+        &format!(
+            "POST /config HTTP/1.1\r\nHost: {address}\r\nOrigin: http://{address}\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            body.len()
+        ),
+    )
+    .expect("response");
+    assert!(response.starts_with("HTTP/1.1 403"), "{response}");
+
+    // Without the flag the row is text and the POST is refused.
+    let xdg = xdg_home("allow-rate-off");
+    let (_server, address) = start_in(&xdg, None, &["--readonly"]);
+    let page = page_with(address, r#"data-key="update_ms""#);
+    assert!(
+        page.contains(r#"<span class="cfg-val">250</span>"#),
+        "{page}"
+    );
+    assert!(!page.contains("data-rate-remember"), "{page}");
+    assert!(!page.contains(r#"hx-post="config""#), "{page}");
+    let body = "key=update_ms&value=500";
+    let response = exchange(
+        address,
+        &format!(
+            "POST /config HTTP/1.1\r\nHost: {address}\r\nOrigin: http://{address}\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            body.len()
+        ),
+    )
+    .expect("response");
+    assert!(response.starts_with("HTTP/1.1 403"), "{response}");
+}
+
 /// ACC-CONF-186-READ-WRITE: `--readonly` is the only mode flag. The former
 /// negated flag and a flag that restates the default stop startup.
 #[test]
@@ -752,6 +848,7 @@ fn no_flag_negates_or_restates_the_read_only_mode() {
     let (code, help, _) = run(&["--help"]);
     assert_eq!(code, Some(0));
     assert!(help.contains("--readonly"), "{help}");
+    assert!(help.contains("--allow-refresh-rate"), "{help}");
     assert!(
         !help.contains("--no-") && !help.contains("--read-write"),
         "{help}"
@@ -1150,25 +1247,26 @@ fn frames_patch_the_panels_in_place() {
 }
 
 /// ACC-VIEW-200-LIVE-STATUS in a real browser: on, dimmed and off through a
-/// reload, in LIVE, PAUSED and STALE, and nothing else in the top bar moves.
-/// Ignored for the reason above; `make test-client` runs it.
+/// reload, in LIVE, PAUSED and STALE, and nothing else in the top bar moves;
+/// ACC-VIEW-240-STALE-FLOOR against a second server at 50 ms. Ignored for the
+/// reason above; `make test-client` runs it.
 #[test]
 #[ignore = "needs python3 with Playwright; make test-client runs it"]
 fn live_status_shows_on_dimmed_and_off() {
     let root = fixture("proc-gpu/proc");
-    let (_server, address) = start_mode(
-        "live-status",
+    let root = root.to_str().expect("utf-8 fixture path");
+    let (_server, address) = start_mode("live-status", &[], &[("BTOP_WEB_PROC_ROOT", root)]);
+    let (_fast, fast) = start_mode(
+        "live-status-50",
         &[],
-        &[(
-            "BTOP_WEB_PROC_ROOT",
-            root.to_str().expect("utf-8 fixture path"),
-        )],
+        &[("BTOP_WEB_PROC_ROOT", root), ("BTOP_WEB_UPDATE_MS", "50")],
     );
     let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/client/live_status.py");
     let status = Command::new("python3")
         .arg("-I")
         .arg(script)
         .arg(format!("http://{address}/"))
+        .arg(format!("http://{fast}/"))
         .status()
         .expect("python3 runs");
     assert!(status.success(), "the browser test failed: {status}");
@@ -1197,6 +1295,58 @@ fn drag_inserts_live_and_escape_restores() {
         .status()
         .expect("python3 runs");
     assert!(status.success(), "the browser test failed: {status}");
+}
+
+/// ACC-CONF-239-RATE-REMEMBERED in a real browser: with `--readonly
+/// --allow-refresh-rate` the chosen rate is stored in localStorage; after the
+/// server restarts at its default, the next page load sets the input from
+/// storage, POSTs it once and the top bar follows. Ignored because `make ci`
+/// runs where no browser is installed; `make test-client` runs it and needs
+/// python3 with Playwright and its chromium.
+#[test]
+#[ignore = "needs python3 with Playwright; make test-client runs it"]
+fn update_rate_is_remembered_by_the_browser() {
+    let profile = xdg_path("update-rate-profile");
+    let _ = std::fs::remove_dir_all(&profile);
+    std::fs::create_dir_all(&profile).expect("profile dir");
+    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/client/update_rate.py");
+    let run = |address: SocketAddr, mode: &str| {
+        let status = Command::new("python3")
+            .arg("-I")
+            .arg(&script)
+            .arg(format!("http://{address}/"))
+            .arg(&profile)
+            .arg(mode)
+            .status()
+            .expect("python3 runs");
+        assert!(status.success(), "the browser test failed: {status}");
+    };
+    // localStorage is keyed by origin, so the restart keeps the port.
+    // shortcut: another test can take the probe's port before the start;
+    // rerun if a server fails to bind.
+    let probe = std::net::TcpListener::bind(("127.0.0.1", 0)).expect("free port");
+    let port = probe.local_addr().expect("free port").port();
+    drop(probe);
+    let start = |xdg: &Path| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_btop-web"));
+        command
+            .args(["--readonly", "--allow-refresh-rate", "--port"])
+            .arg(port.to_string())
+            .env("BTOP_WEB_PROC_ROOT", fixture("proc"))
+            .env("XDG_CONFIG_HOME", xdg)
+            .env_remove("BTOP_WEB_UPDATE_MS");
+        spawn_listening(command)
+    };
+    let xdg = xdg_home("update-rate-browser-set");
+    let (server, address) = start(&xdg);
+    run(address, "set");
+    drop(server);
+    let web = xdg.join("btop-web").join("btop-web.conf");
+    assert!(!web.exists(), "a read-only server wrote {}", web.display());
+    // A restart forgets the in-memory rate; the browser sends it again.
+    let xdg = xdg_home("update-rate-browser-restore");
+    let (_server, address) = start(&xdg);
+    run(address, "restore");
 }
 
 /// ACC-NET-146-SECRET-INPUT: the certificate, encrypted key, access key and

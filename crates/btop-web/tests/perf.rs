@@ -135,7 +135,7 @@ async fn guarded(name: &str, update_ms: u64) -> Guarded {
     config.update_ms = update_ms;
     let (sender, receiver) = watch::channel(config);
     let sampler = collector::spawn(receiver);
-    let mut state = AppState::new(sampler.snapshots.clone(), true);
+    let mut state = AppState::new(sampler.snapshots.clone(), true, false);
     state.wake = Arc::clone(&sampler.wake);
     state.config = sender;
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0")

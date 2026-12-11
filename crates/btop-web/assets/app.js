@@ -268,11 +268,12 @@
 
   function armStale() {
     window.clearTimeout(staleTimer);
+    // ACC-VIEW-240-STALE-FLOOR: at least 200 ms, so a 150 ms gap at 50 ms is not STALE.
     staleTimer = window.setTimeout(function () {
       stale = true;
       if (lastFrame > 0 && sampleAge) sampleAge.textContent = "since " + new Date(lastFrame).toTimeString().slice(0, 8);
       paintLive();
-    }, 2 * updateMs);
+    }, Math.max(2 * updateMs, 200));
   }
 
   /* ---------- copy the telemetry as JSON (ACC-VIEW-182-COPY-JSON) ---------- */
@@ -1708,9 +1709,9 @@
   // so the new path and the new phase land in one frame on the same compositor
   // layer. A paused or hidden page, the motion toggle off, a body that says
   // unavailable and a process that ended hold the plot where it stands. A stale
-  // page does not: the stale timer fires after two ticks, so a proxy that holds
-  // the stream for a moment would show as a stop and then a step; a stream that
-  // stays away ends at the run's end instead.
+  // page does not: the stale timer fires after max(2 ticks, 200 ms), so a
+  // proxy that holds the stream for a moment would show as a stop and then a
+  // step; a stream that stays away ends at the run's end instead.
   function syncDetailPlot(svg, allowed) {
     var holder = closest(svg, "[data-slow-seq]");
     var at = null;
@@ -2539,6 +2540,42 @@
       first.focus();
     }
   }
+
+  // ACC-CONF-239-RATE-REMEMBERED: with --readonly --allow-refresh-rate the
+  // update-rate row is the one editable server row, and its rate lives only in
+  // the server's memory. This browser stores the accepted rate and sends it
+  // again on the next page load, once.
+  var RATE_KEY = "btop-web-update-ms";
+
+  document.addEventListener("htmx:afterRequest", function (event) {
+    var detail = event.detail || {};
+    var target = detail.target || detail.elt;
+    var form = target && target.closest ? target.closest("form[data-rate-remember]") : null;
+    var status = detail.xhr ? detail.xhr.status : 0;
+    if (!form || status < 200 || status >= 300) return;
+    var input = form.querySelector('input[name="value"]');
+    if (!input) return;
+    try {
+      window.localStorage.setItem(RATE_KEY, input.value);
+    } catch (error) {
+      // Storage is optional; the rate holds for this page view.
+    }
+  });
+
+  document.addEventListener("DOMContentLoaded", function () {
+    var form = document.querySelector("form[data-rate-remember]");
+    if (!form) return;
+    var stored = null;
+    try {
+      stored = window.localStorage.getItem(RATE_KEY);
+    } catch (error) {
+      return;
+    }
+    var input = form.querySelector('input[name="value"]');
+    if (!stored || !input) return;
+    input.value = stored;
+    form.dispatchEvent(new Event("change", { bubbles: true }));
+  });
 
   /* ---------- panel layout (ACC-VIEW-40-GADGETS) ---------- */
 

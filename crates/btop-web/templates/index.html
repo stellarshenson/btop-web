@@ -25,7 +25,7 @@
     {% if let Some(chip_tip) = container %}<span class="chip chip-container" data-p="2" data-field="container-chip" data-tip="{{ chip_tip|safe }}"><span class="up">container</span></span>{% endif %}
     <span class="chip chip-live" id="live-chip" data-tip="Data state and the age of the last sample"><i class="lamp"></i><span class="live-word up" aria-live="polite">live</span><b class="live-age" id="sample-age" aria-hidden="true"></b></span>
     {% if readonly %}
-    <span class="chip chip-readonly" aria-describedby="readonly-reason" data-tip="This server refuses changes and process signals"><i class="lamp"></i><span class="up">READ-ONLY</span></span>
+    <span class="chip chip-readonly" aria-describedby="readonly-reason" data-tip="This server refuses changes and process signals,&#10;except the update rate with --allow-refresh-rate"><i class="lamp"></i><span class="up">READ-ONLY</span></span>
     {% endif %}
     {% if chips.is_empty() %}
     <button class="chip chip-copy" id="copy-json" type="button" aria-label="Copy telemetry as JSON" data-tip="Copy telemetry as JSON">
@@ -94,7 +94,7 @@
   <div hidden sse-swap="gpu"></div>
 </main>
 {% if readonly %}
-<p class="sr-only" id="readonly-reason">The server refuses process signals, priority changes and every mutating request.</p>
+<p class="sr-only" id="readonly-reason">The server refuses process signals, priority changes and every mutating request, except the CONFIG update rate when --allow-refresh-rate is given.</p>
 {% endif %}
 
 <div class="scrim" id="config-scrim" aria-hidden="true" hidden></div>

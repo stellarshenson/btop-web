@@ -1568,6 +1568,15 @@ What the panels render and how unavailable values are drawn
   - log: 2026-12-09T20:47:58Z @kj added
   - log: 2026-12-10T05:23:55Z @kj owner chose the dimmed strip: the row's own paint holds 1.25:1 against plain and zebra rows and 4.5:1 text; the popup scrim dims the table per ACC-VIEW-199; adversarial review wf_42dc454b-8bb round 1 SHIP
   - log: 2026-12-10T05:23:55Z @kj closed
+- [x] `ACC-VIEW-240-STALE-FLOOR` **STALE waits at least 200 ms** - MEDIUM; the LIVE chip turns STALE after max(2 x update_ms, 200) ms without a frame, so a 150 ms stream gap at the 50 ms rate shows no STALE; at 100 ms and above the delay stays 2 x update_ms
+  - evidence: wf_ad8c515b-cc4 verify-1: armStale Math.max(2 * updateMs, 200); probe -u 50 120 ms pause x5 no STALE, -u 50 hold STALE 200.6-201.0 ms, -u 250 hold 500.6-500.8 ms; live_status.py stale_floor >= 199 ms; make ci 436 passed 6 ignored, make test-client 5 passed; review round 3 SHIP
+  - related: ACC-VIEW-41-TOP-BAR - STALE timing at intervals under 100 ms
+  - test: browser at -u 50: stop the server, assert STALE appears no sooner than 200 ms after the last frame; at -u 250 STALE still appears within two intervals
+  - test-tags: E2E
+  - mechanism: 2026-12-11T07:57:37Z @kj armStale in app.js times out at Math.max(2 * updateMs, 200)
+  - log: 2026-12-11T07:57:37Z @kj added
+  - log: 2026-12-11T07:57:38Z @kj owner chose the 200 ms floor on 2026-12-11, answering the review's deferred STALE finding
+  - log: 2026-12-11T08:13:00Z @kj closed
 
 ## Layout and density `LAYOUT`
 
@@ -1746,6 +1755,7 @@ Startup options, defaults and precedence
   - log: 2026-10-25T08:04:50Z @kj added
   - log: 2026-10-25T08:32:59Z @kj rejected: duplicate of ACC-THEME-27-NUMBERED; reason: same requirement filed twice in one session; 27 carries the tracked text plus the stored-choice clause
 - [x] `ACC-CONF-39-SAMPLE-RATE` **Default sampling every 250 ms** - HIGH; The default update interval is 250 ms instead of btop's 2000 ms; update_ms in a config file and -u still override it within 100..86400000; one shared sampler tick stays the only collection (ACC-PERF-16); owner asked 2026-10-26
+  - overridden-by: ACC-CONF-236-UPDATE-RATE
   - evidence: wf_c29f79db-a67 verify-2 gate 10: no config gives 41 cpu events in 10 s, median gap 250 ms; -u 2000 gives median 2.000 s; config update_ms 500 honoured; tmp/workflows/btop-web-implement05/checkpoints/verify-2.json
   - test: start with no config and assert 4 ticks per second on /events; start with -u 2000 and assert 2000 ms; re-measure ten-client overhead at 250 ms
   - test-tags: UNIT, E2E
@@ -1816,6 +1826,35 @@ Startup options, defaults and precedence
   - log: 2026-11-02T10:09:49Z @kj amended text "The listening port has a dedicated setting: --port <PORT> on the command line and BTOP_WEB_LISTEN_PORT in the environment set the port alone, so an operator writes a number instead of HOST:PORT; the full bind address keeps its current control through the listen key" -> "The listening port has a dedicated setting: --port <PORT> on the command line and BTOP_WEB_LISTEN_PORT in the environment set the port alone, so an operator writes a number instead of HOST:PORT; BTOP_WEB_LISTEN is removed and the full bind address keeps its current control through the listen key"; reason: owner decision: remove the old variable rather than alias it
   - log: 2026-11-02T10:16:41Z @kj amended text "The listening port has a dedicated setting: --port <PORT> on the command line and BTOP_WEB_LISTEN_PORT in the environment set the port alone, so an operator writes a number instead of HOST:PORT; BTOP_WEB_LISTEN is removed and the full bind address keeps its current control through the listen key" -> "The listening port has a dedicated command-line setting: --port <PORT> sets the port alone, so an operator writes a number instead of HOST:PORT. No environment variable sets the port: BTOP_WEB_LISTEN is removed and BTOP_WEB_LISTEN_PORT is not added. The full bind address keeps its current control through the listen key"; reason: owner decision: flag only, no environment variable
   - log: 2026-11-02T10:28:11Z @kj closed
+- [x] `ACC-CONF-236-UPDATE-RATE` **Update rate bounds** - HIGH; update rate accepts 50 ms as the lowest value and any higher value with no upper limit in btop-web.conf, BTOP_WEB_UPDATE_MS, -u/--update and the CONFIG number input; 250 ms stays the default; 49 is refused
+  - evidence: unit update_rate_has_a_floor_of_fifty_and_no_ceiling; live probes accept 50 and 40000000 through config file, BTOP_WEB_UPDATE_MS, -u and the menu, refuse 49; input renders min=50 with no max; make ci 436 passed, 6 ignored
+  - overrides: ACC-CONF-39-SAMPLE-RATE
+  - test: set 50 and 40000000 through the file, the env, -u and the menu; each accepted; set 49 and assert refused
+  - test-tags: UNIT, E2E
+  - mechanism: 2026-12-10T06:05:14Z @kj one range check in Config::validate serves the file, env, flag and menu; Control::Int takes no maximum so the input renders none
+  - log: 2026-12-10T06:05:14Z @kj added
+  - log: 2026-12-10T07:08:37Z @kj closed: verified and closed after the adversarial review shipped clean in round 2
+- [x] `ACC-CONF-237-RATE-APPLIED` **Browser rate applied** - HIGH; a rate set in the browser's CONFIG menu changes the running sampler at its next tick; every viewer's frames, charts and interval chip follow without a reload; one shared sampler still serves all viewers
+  - evidence: e2e read_only_allow_refresh_rate_applies_the_rate_in_memory: update_ms 500 changed two open viewers from c1|250 to c1|500 within 3 s; live probe saw 8 c1|50 records in 0.6 s and c1|4000 within 1.2 s; make ci green
+  - test: set 50 and 4000 ms in the menu; assert the cpu frame advertises each and the page redraws at it
+  - test-tags: E2E, FUNCTIONAL
+  - mechanism: 2026-12-10T06:05:18Z @kj the menu POST lands in the shared config the sampler watches; one sampler per tick (ACC-PERF-16-NO-OVERHEAD)
+  - log: 2026-12-10T06:05:18Z @kj added
+  - log: 2026-12-10T07:08:37Z @kj closed: verified and closed after the adversarial review shipped clean in round 2
+- [x] `ACC-CONF-238-ALLOW-FLAG` **Read-only allow flag** - HIGH; --allow-refresh-rate with --readonly keeps the update-rate row editable and applies its POST in memory, changing the sampler without writing btop-web.conf; every other server option and mutating request stays refused
+  - evidence: --readonly --allow-refresh-rate renders only the update_ms row as a form; its POST returns 200 and changes the shared config with btop-web.conf absent or byte-identical; theme and every other key, method and route 403; without the flag the row is text and the POST 403; 45/45 probes passed
+  - test: start --readonly --allow-refresh-rate; POST update_ms 1000; assert sampler 1000, file unchanged, theme POST refused; without the flag the row is text
+  - test-tags: FUNCTIONAL, E2E
+  - mechanism: 2026-12-10T06:05:19Z @kj the guard admits POST config only when the flag is set; the handler applies update_ms in memory and skips save under read-only
+  - log: 2026-12-10T06:05:19Z @kj added
+  - log: 2026-12-10T07:08:38Z @kj closed: verified and closed after the adversarial review shipped clean in round 2
+- [x] `ACC-CONF-239-RATE-REMEMBERED` **Rate remembered** - MEDIUM; in read-only mode the browser stores the chosen rate and sends it again on the next page load; when writable the rate is saved to btop-web.conf and survives a server restart
+  - evidence: Playwright update_rate_is_remembered_by_the_browser: 1000 ms stored, server restarted at the 250 ms default, next load re-POSTed 1000 and the top bar read 1000 ms; btop-web.conf never written; make test-client 5 passed
+  - test: read-only allowed: set 1000, restart the server, reload, assert 1000 applied; writable: set 500, restart, btop-web.conf and sampler hold 500
+  - test-tags: E2E, MANUAL
+  - mechanism: 2026-12-10T06:05:19Z @kj the page writes localStorage on a successful read-only change and re-POSTs it on load when the row is editable
+  - log: 2026-12-10T06:05:19Z @kj added
+  - log: 2026-12-10T07:08:38Z @kj closed: verified and closed after the adversarial review shipped clean in round 2
 
 ## Libraries `LIB`
 

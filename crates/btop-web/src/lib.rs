@@ -33,6 +33,9 @@ pub struct AppState {
     pub wake: Arc<Wake>,
     /// ACC-SAFE-12-READONLY: the guard refuses every mutating method.
     pub readonly: bool,
+    /// ACC-CONF-238-ALLOW-FLAG: with `readonly`, the guard admits one mutating
+    /// request, `POST /config` with `update_ms`, which applies in memory.
+    pub allow_refresh_rate: bool,
     /// CSS custom properties for every embedded theme and both modes.
     pub theme_css: Arc<str>,
     pub themes: Arc<[ThemeChoice]>,
@@ -70,12 +73,17 @@ pub struct AppState {
 }
 
 impl AppState {
-    pub fn new(snapshot: watch::Receiver<Option<Arc<Frame>>>, readonly: bool) -> Self {
+    pub fn new(
+        snapshot: watch::Receiver<Option<Arc<Frame>>>,
+        readonly: bool,
+        allow_refresh_rate: bool,
+    ) -> Self {
         let pairs = theme::embedded_pairs();
         Self {
             snapshot,
             wake: Wake::detached(),
             readonly,
+            allow_refresh_rate,
             theme_css: theme::render_css(&pairs).into(),
             themes: pairs.iter().map(|pair| pair.choice()).collect(),
             asset_stamp: routes::asset_stamp().into(),

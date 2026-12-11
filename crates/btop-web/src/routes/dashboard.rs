@@ -90,13 +90,19 @@ pub fn render(
         ),
         _ => ("events?telemetry=1".to_string(), Vec::new(), String::new()),
     };
-    let note = match (state.readonly, file) {
-        (true, _) => "read-only: restart without --readonly to change".to_string(),
-        (false, Some(path)) => format!(
+    let note = match (state.readonly, state.allow_refresh_rate, file) {
+        // ACC-CONF-238-ALLOW-FLAG: the one admitted change, and what stays
+        // refused, stated where the rows are.
+        (true, true, _) => {
+            "read-only: the update rate applies in memory until restart and this browser stores it and re-sends it on every page load; other changes need a restart without --readonly"
+                .to_string()
+        }
+        (true, false, _) => "read-only: restart without --readonly to change".to_string(),
+        (false, _, Some(path)) => format!(
             "changes are saved to {} (btop-web.conf; $XDG_CONFIG_HOME/btop-web/ when set, else ~/.config/btop-web/; btop.conf stays the baseline)",
             path.display()
         ),
-        (false, None) => {
+        (false, _, None) => {
             "changes apply until restart; no btop-web.conf path: set HOME or XDG_CONFIG_HOME"
                 .to_string()
         }
@@ -129,7 +135,11 @@ pub fn render(
                     SERVER_OPTIONS
                         .iter()
                         .filter(|option| option.page == *page)
-                        .map(|option| CfgRow::new(option, &config, String::new()))
+                        .map(|option| {
+                            let (editable, remember) =
+                                CfgRow::flags(state.readonly, state.allow_refresh_rate, option.key);
+                            CfgRow::new(option, &config, String::new(), editable, remember)
+                        })
                         .collect()
                 };
                 (*page, rows)

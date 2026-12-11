@@ -29,7 +29,7 @@ use tower::ServiceExt;
 fn app(snapshot: Option<Snapshot>, readonly: bool) -> Router {
     let (_sender, receiver) =
         watch::channel(snapshot.map(|snapshot| Arc::new(Frame::new(snapshot))));
-    btop_web::app(AppState::new(receiver, readonly))
+    btop_web::app(AppState::new(receiver, readonly, false))
 }
 
 /// One snapshot of a recorded tree, collected `ticks` times so the histories
@@ -632,7 +632,7 @@ async fn live_chip_carries_the_live_paused_and_stale_hooks() {
         r#"liveChip.classList.toggle("stale", state === "stale");"#,
         r#"if (words[index].textContent !== state) words[index].textContent = state;"#,
         r#"sampleAge.textContent = "since " + new Date(lastFrame).toTimeString().slice(0, 8);"#,
-        "}, 2 * updateMs);",
+        "}, Math.max(2 * updateMs, 200));",
     ] {
         assert!(js.contains(hook), "app.js lacks {hook}");
     }
@@ -701,7 +701,7 @@ async fn tips_are_minimal() {
     let host = "build-agent-000042.eu-central-1.compute.internal.example.org";
     let render = async |snapshot: Snapshot| {
         let (_sender, receiver) = watch::channel(Some(Arc::new(Frame::new(snapshot))));
-        let mut state = AppState::new(receiver, true);
+        let mut state = AppState::new(receiver, true, false);
         state.host = Some(host.into());
         String::from_utf8(get(&btop_web::app(state), "/").await.2).expect("utf-8 page")
     };
@@ -887,7 +887,7 @@ async fn stat_tips_sit_on_every_tip_anchor() {
         r#"class="up tier-4" data-tip="Priority levels shown"#,
         r#"id="live-chip" data-tip="Data state"#,
         r#"data-tip="Copy telemetry as JSON"#,
-        r#"data-tip="This server refuses changes"#,
+        r#"data-tip="This server refuses changes and process signals,&#10;except the update rate with --allow-refresh-rate"#,
         r#"class="stat-tile" data-tip="CPU use of all cores"#,
         r#"class="stat-tile" data-tip="Memory in use"#,
         r#"class="stat-tile" data-tip="Number of processes"#,
@@ -1516,7 +1516,7 @@ fn hovered_row_cells_paint_the_row_hover_tokens() {
 async fn title_flag_text_is_escaped() {
     let titled = {
         let (_sender, receiver) = watch::channel(Some(Arc::new(Frame::new(Snapshot::default()))));
-        let mut state = AppState::new(receiver, true);
+        let mut state = AppState::new(receiver, true, false);
         state.title = r#"lab <1> & "x""#.into();
         btop_web::app(state)
     };
@@ -1535,7 +1535,7 @@ async fn title_flag_text_is_escaped() {
 async fn page_carries_the_starting_proc_view() {
     let page = |view: &'static str| {
         let (_sender, receiver) = watch::channel(Some(Arc::new(Frame::new(Snapshot::default()))));
-        let mut state = AppState::new(receiver, true);
+        let mut state = AppState::new(receiver, true, false);
         state.proc_view_flag = Some(view);
         btop_web::app(state)
     };
@@ -2270,7 +2270,7 @@ async fn container_page_shows_only_container_values() {
     let snapshot = recorded_snapshot_with("tests/fixtures/container/proc", 2, config);
     assert!(snapshot.container);
     let (_sender, receiver) = watch::channel(Some(Arc::new(Frame::new(snapshot.clone()))));
-    let mut state = AppState::new(receiver, true);
+    let mut state = AppState::new(receiver, true, false);
     state.container = Some(container.tip().into());
     let page = String::from_utf8(get(&btop_web::app(state), "/").await.2).expect("utf-8 page");
 
@@ -3077,7 +3077,7 @@ async fn the_json_stream_writes_one_document_per_frame() {
 
     let snapshot = fixture_snapshot();
     let (sender, receiver) = watch::channel(Some(Arc::new(Frame::new(snapshot.clone()))));
-    let app = btop_web::app(AppState::new(receiver, true));
+    let app = btop_web::app(AppState::new(receiver, true, false));
 
     let request = Request::builder()
         .uri("/events.json")
@@ -3227,7 +3227,7 @@ async fn the_copied_document_equals_the_stream_document() {
 /// state without a key, which must fail closed.
 fn agent_app(key: Option<&str>) -> Router {
     let (_sender, receiver) = watch::channel(None);
-    let mut state = AppState::new(receiver, true);
+    let mut state = AppState::new(receiver, true, false);
     state.access_key = key.map(Into::into);
     btop_web::routes::agent_router(state)
 }
@@ -3304,7 +3304,7 @@ async fn an_agent_refuses_every_request_without_its_key() {
 #[tokio::test]
 async fn read_only_refuses_every_mutating_method_before_any_handler() {
     let (_sender, receiver) = watch::channel(Some(Arc::new(Frame::new(Snapshot::default()))));
-    let app = btop_web::app(AppState::new(receiver.clone(), true));
+    let app = btop_web::app(AppState::new(receiver.clone(), true, false));
     let page = get(&app, "/").await.2;
 
     for method in [Method::POST, Method::PUT, Method::PATCH, Method::DELETE] {
@@ -3766,7 +3766,7 @@ async fn events_state_the_stamp_once_per_connection() {
 async fn events_carry_the_telemetry_frame_only_when_asked() {
     let frame = Arc::new(Frame::new(fixture_snapshot()));
     let (_, receiver) = watch::channel(Some(Arc::clone(&frame)));
-    let app = btop_web::app(AppState::new(receiver, true));
+    let app = btop_web::app(AppState::new(receiver, true, false));
 
     let plain = String::from_utf8(get(&app, "/events").await.2).expect("utf-8 stream");
     assert!(plain.contains("event: gpu"), "{}", tail(&plain));
@@ -3826,8 +3826,18 @@ fn config_app(
     config: Config,
     file: Option<PathBuf>,
 ) -> (Router, watch::Sender<Config>) {
+    config_app_allowing(readonly, false, config, file)
+}
+
+/// [`config_app`] with `--allow-refresh-rate` set or clear.
+fn config_app_allowing(
+    readonly: bool,
+    allow_refresh_rate: bool,
+    config: Config,
+    file: Option<PathBuf>,
+) -> (Router, watch::Sender<Config>) {
     let (_sender, receiver) = watch::channel(Some(Arc::new(Frame::new(Snapshot::default()))));
-    let mut state = AppState::new(receiver, readonly);
+    let mut state = AppState::new(receiver, readonly, allow_refresh_rate);
     state.config.send_replace(config);
     state.config_file = Arc::new(tokio::sync::Mutex::new(file));
     let live = state.config.clone();
@@ -3903,7 +3913,7 @@ async fn client_mode_has_no_server_rows_and_refuses_config_posts() {
         .expect("client");
     let conf = temp_conf("client-mode", "update_ms = 250\n");
     let (_sender, receiver) = watch::channel(None);
-    let mut state = AppState::new(receiver, false);
+    let mut state = AppState::new(receiver, false, false);
     state.client = Some(Arc::new(client));
     state.config_file = Arc::new(tokio::sync::Mutex::new(Some(conf.clone())));
     let app = btop_web::app(state);
@@ -4011,7 +4021,7 @@ async fn a_client_connects_to_its_agents_only_while_a_browser_is_attached() {
     let client = btop_web::client::Client::start(&connects, &keys, &dir.join("known_agents"))
         .expect("client");
     let (_sender, receiver) = watch::channel(None);
-    let mut state = AppState::new(receiver, false);
+    let mut state = AppState::new(receiver, false, false);
     state.client = Some(Arc::new(client));
     let app = btop_web::app(state);
 
@@ -4792,7 +4802,7 @@ async fn config_post_refuses_invalid_values_and_other_keys() {
     let (app, live) = config_app(false, Config::defaults(), Some(path.clone()));
     let before = std::fs::read(&path).expect("file");
     for body in [
-        "key=update_ms&value=50",
+        "key=update_ms&value=49",
         "key=net_download&value=-1",
         "key=show_swap&value=yes",
         "key=custom_cpu_name&value=a%0Ab",
@@ -4811,8 +4821,9 @@ async fn config_post_refuses_invalid_values_and_other_keys() {
         assert_eq!(std::fs::read(&path).expect("file"), before, "{body}");
         assert_eq!(*live.borrow(), Config::defaults(), "{body}");
     }
-    let (_, fragment) = post_config(&app, "key=update_ms&value=50", Some(ORIGIN)).await;
+    let (_, fragment) = post_config(&app, "key=update_ms&value=49", Some(ORIGIN)).await;
     assert!(fragment.contains(r#"value="250""#), "{fragment}");
+    assert!(fragment.contains("at least 50"), "{fragment}");
     for body in [
         "key=listen&value=0.0.0.0:1",
         "key=proc_root&value=/",
@@ -4845,6 +4856,132 @@ async fn read_only_config_post_is_refused_with_a_reason() {
         "update_ms = 250\n"
     );
     assert_eq!(*live.borrow(), Config::defaults());
+}
+
+/// ACC-CONF-238-ALLOW-FLAG and ACC-CONF-236-UPDATE-RATE: with
+/// `--readonly --allow-refresh-rate` the update-rate row is a form carrying
+/// `min="50"` and no maximum; its POST changes the shared config and answers
+/// the row with an until-restart note, without writing btop-web.conf. Every
+/// other key stays refused, and without the flag the row is text and the POST
+/// is refused.
+#[tokio::test]
+async fn read_only_allow_refresh_rate_applies_the_rate_in_memory() {
+    let path = temp_conf("allow-rate", "update_ms = 250\n");
+    let (app, live) = config_app_allowing(true, true, Config::defaults(), Some(path.clone()));
+    let page = page_of(&app).await;
+    let (tag, row) = elements_with(&page, "data-key")
+        .into_iter()
+        .find(|(tag, _)| attribute(tag, "data-key") == Some("update_ms"))
+        .expect("the update rate row");
+    assert!(tag.starts_with(r#"<form class="cfg-key""#), "{tag}");
+    assert_eq!(attribute(tag, "data-rate-remember"), Some("1"), "{tag}");
+    assert!(row.contains(r#"min="50""#), "{row}");
+    assert!(
+        !row.contains("max="),
+        "the update rate has a maximum: {row}"
+    );
+    for key in ["theme", "net_fall", "proc_refresh_ms"] {
+        let (tag, _) = elements_with(&page, "data-key")
+            .into_iter()
+            .find(|(tag, _)| attribute(tag, "data-key") == Some(key))
+            .unwrap_or_else(|| panic!("the {key} row"));
+        assert!(!tag.contains("<form"), "{key} is a form: {tag}");
+    }
+
+    let (status, fragment) = post_config(&app, "key=update_ms&value=1000", Some(ORIGIN)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(fragment.contains(r#"value="1000""#), "{fragment}");
+    assert!(
+        fragment.contains(
+            "applied in memory until restart; this browser stores the rate and re-sends it on every page load"
+        ),
+        "the row does not say the rate lasts until restart and is re-sent: {fragment}"
+    );
+    assert!(
+        fragment.starts_with(r#"<form class="cfg-key""#),
+        "{fragment}"
+    );
+    assert_eq!(live.borrow().update_ms, 1000);
+    assert_eq!(
+        std::fs::read_to_string(&path).expect("file"),
+        "update_ms = 250\n",
+        "a read-only server wrote btop-web.conf"
+    );
+
+    for body in ["key=theme&value=1", "key=show_swap&value=False"] {
+        let (status, answer) = post_config(&app, body, Some(ORIGIN)).await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
+        assert_eq!(answer, READ_ONLY_REFUSAL, "{body}");
+    }
+    // The admitted exception is one method on one path.
+    for (method, uri) in [
+        (Method::DELETE, "/config"),
+        (Method::POST, "/proc/1"),
+        (Method::POST, "/events"),
+    ] {
+        assert_eq!(
+            self::status(&app, method.clone(), uri).await,
+            StatusCode::FORBIDDEN,
+            "{method} {uri}"
+        );
+    }
+
+    // Without the flag the row is text and the same POST is refused.
+    let (app, live) = config_app(true, Config::defaults(), Some(path.clone()));
+    let page = page_of(&app).await;
+    let (tag, row) = elements_with(&page, "data-key")
+        .into_iter()
+        .find(|(tag, _)| attribute(tag, "data-key") == Some("update_ms"))
+        .expect("the update rate row");
+    assert!(!tag.contains("<form"), "{tag}");
+    assert!(!row.contains("data-rate-remember"), "{row}");
+    assert!(
+        page.contains(r#"<span class="cfg-val">250</span>"#),
+        "{page}"
+    );
+    let (status, answer) = post_config(&app, "key=update_ms&value=1000", Some(ORIGIN)).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(answer, READ_ONLY_REFUSAL);
+    assert_eq!(live.borrow().update_ms, 250);
+
+    // The flag without --readonly changes nothing: the menu saves as usual.
+    let path = temp_conf("allow-rate-writable", "update_ms = 250\n");
+    let (app, live) = config_app_allowing(false, true, Config::defaults(), Some(path.clone()));
+    let page = page_of(&app).await;
+    let (tag, _) = elements_with(&page, "data-key")
+        .into_iter()
+        .find(|(tag, _)| attribute(tag, "data-key") == Some("update_ms"))
+        .expect("the update rate row");
+    assert_eq!(attribute(tag, "data-rate-remember"), None, "{tag}");
+    let (status, _) = post_config(&app, "key=update_ms&value=500", Some(ORIGIN)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(live.borrow().update_ms, 500);
+    assert_eq!(
+        std::fs::read_to_string(&path).expect("file"),
+        "update_ms = 500\n"
+    );
+}
+
+/// ACC-CONF-236-UPDATE-RATE: the update-rate input has `min="50"` and no
+/// `max`; the other int rows keep theirs.
+#[tokio::test]
+async fn update_rate_input_has_no_maximum() {
+    let (app, _) = config_app(false, Config::defaults(), None);
+    let page = page_of(&app).await;
+    let (_, update) = elements_with(&page, "data-key")
+        .into_iter()
+        .find(|(tag, _)| attribute(tag, "data-key") == Some("update_ms"))
+        .expect("the update rate row");
+    assert!(
+        update.contains(r#"id="cfg-update_ms" value="250" min="50""#),
+        "{update}"
+    );
+    assert!(!update.contains(" max="), "{update}");
+    let (_, fall) = elements_with(&page, "data-key")
+        .into_iter()
+        .find(|(tag, _)| attribute(tag, "data-key") == Some("net_fall"))
+        .expect("the net_fall row");
+    assert!(fall.contains(r#"max="86400""#), "{fall}");
 }
 
 /// ACC-CONF-147/148: a config POST rewrites only the changed key's line of
@@ -4946,12 +5083,14 @@ fn control_value(option: &btop_web::config::ServerOption, current: &str) -> Stri
         Control::Bool => (if current == "True" { "False" } else { "True" }).to_string(),
         Control::Int { min, max } => {
             let current: i64 = current.parse().expect("an int value");
-            let next = if current < max {
-                current + 1
-            } else {
-                current - 1
+            let next = match max {
+                Some(max) if current >= max => current - 1,
+                _ => current + 1,
             };
-            assert!((min..=max).contains(&next), "{}: {next}", option.key);
+            assert!(next >= min, "{}: {next}", option.key);
+            if let Some(max) = max {
+                assert!(next <= max, "{}: {next}", option.key);
+            }
             next.to_string()
         }
         Control::Chips(choices) | Control::Choice(choices) => {
@@ -5206,7 +5345,7 @@ async fn waking_from_sleep_sends_the_first_frame_fast() {
     config.update_ms = 250;
     let (updates, receiver) = watch::channel(config);
     let sampler = btop_web::collector::spawn(receiver);
-    let mut state = AppState::new(sampler.snapshots.clone(), true);
+    let mut state = AppState::new(sampler.snapshots.clone(), true, false);
     state.wake = Arc::clone(&sampler.wake);
     state.config = updates;
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
@@ -5362,7 +5501,7 @@ async fn proc_detail_serves_one_process_from_the_recorded_tree() {
     config.proc_root = Path::new(env!("CARGO_MANIFEST_DIR")).join(TREE);
     let snapshot = recorded_snapshot_with(TREE, 2, config.clone());
     let (_sender, receiver) = watch::channel(Some(Arc::new(Frame::new(snapshot))));
-    let mut state = AppState::new(receiver, true);
+    let mut state = AppState::new(receiver, true, false);
     state.config = watch::Sender::new(config.clone());
     let app = btop_web::app(state);
 
