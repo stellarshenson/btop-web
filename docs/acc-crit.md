@@ -1602,6 +1602,7 @@ What the panels render and how unavailable values are drawn
   - log: 2026-12-11T09:01:23Z @kj owner 2026-12-11 chose option A after the mockup (tmp/mockups/cmd-line.html): label, copy icon, command on one line; a long command wraps under its own first character
   - log: 2026-12-11T09:01:35Z @kj mechanism updated "2026-12-11T08:24:49Z @kj to be chosen by the owner from the artefact concept" -> "variant A: .pd-command lays out as a row, the command takes the remaining width with a hanging indent, the COPY chip becomes the top bar's copy icon with aria-label and tooltip Copy command, and the copied state is the icon's check"
   - log: 2026-12-11T11:44:48Z @kj closed
+  - log: 2026-12-11T11:57:26Z @kj owner 2026-12-11 confirmed the agreed design: the command row's copy icon is the top bar's copy icon (screenshot paste-20261211-125646.png); his earlier rc dot answer names this icon, no further change
 
 ## Layout and density `LAYOUT`
 

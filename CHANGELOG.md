@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.0.11] - 2026-12-11
+
+### Changed
+
+- Every history plot, the process popup's CPU and memory plots included, holds its first measured level to the left of its first sample, fading out over 20% of the plot width, instead of starting where nothing was measured (ACC-GRAPH-241)
+- The process popup's command row is one line: the label, the top bar's copy icon and the command, with a long command wrapping under its own first character (ACC-VIEW-242)
+
+### Fixed
+
+- Plots no longer climb from a sample taken before the sampler slept; a wake after a pause longer than the plot window shows no chart from before the pause, and the popup record skips a process's first 0% reading (DEF-GRAPH-160)
+- The network plots no longer start at 0 B/s on every server start (DEF-GRAPH-161)
+
 ## [1.0.10] - 2026-12-11
 
 ### Added
