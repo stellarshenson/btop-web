@@ -838,12 +838,13 @@ Line graphs, sparklines and history charts: interpolation, marks and scale
   - log: 2026-10-30T17:45:01Z @kj edited evidence "a 4.2 MB/s spike moved the axis 3.6M to 36M (ratio 10.0) and held 36M through decay to 100 kB/s; a reload re-anchored at the measured 4.3M peak; header and gutters print the step; unit test covers the ladder" -> "b3-verify: decade ceiling with units, 1 MiB/s idle to 100 MiB/s on a 23 MiB/s burst, unchanged at 305 s after the drop on 4 open pages, a reload reads the next decade above the measured peak; unit test covers the ladder"; reason: the earlier evidence described the old 3.6M to 36M ladder
 - [ ] `ACC-GRAPH-241-UNKNOWN-START` **A plot does not invent history before its first sample** - HIGH; a plot never draws a rise from zero to its first value; the span before the first sample reads as not measured: the earliest samples carry their level left as an inferred continuation that fades out, visibly distinct from measured data; the owner picks the concept
   - related: ACC-GRAPH-98-ANIM-CLOCK - the right-edge tail holds the last measured value; this is the left-edge counterpart
-  - test: start the server and capture every plot (CPU, memory, processes, GPU, network, cores) within 10 s and again at 60 s: no segment rises from 0 to the first value; the inferred span is faded and the measured span is full strength; once the window is full nothing changes
+  - test: start the server and capture every history plot (CPU, memory, processes, GPU, network) within 10 s and again at 60 s: no segment rises from 0 to the first value; the inferred span is faded and the measured span is full strength; once the window is full nothing changes
   - test-tags: E2E
   - mechanism: 2026-12-11T08:22:47Z @kj to be chosen by the owner from the concept set logged on this criterion
   - log: 2026-12-11T08:22:47Z @kj added
   - log: 2026-12-11T08:22:48Z @kj owner 2026-12-11: plots start from an assumed 0 (arrows on CPU, memory, processes, GPU); conceptualise alternatives that show earlier history is unknown and fade, inferring it from the earliest samples
   - log: 2026-12-11T08:22:48Z @kj concept set: A fade-in at the first sample, no backfill; B hold the earliest level left, fading out (recommended); C hold the earliest level left as a dotted line, no fill; D extrapolate the earliest trend backward, fading; E stretch the measured span across the width
+  - log: 2026-12-11T08:24:08Z @kj edited test "start the server and capture every plot (CPU, memory, processes, GPU, network, cores) within 10 s and again at 60 s: no segment rises from 0 to the first value; the inferred span is faded and the measured span is full strength; once the window is full nothing changes" -> "start the server and capture every history plot (CPU, memory, processes, GPU, network) within 10 s and again at 60 s: no segment rises from 0 to the first value; the inferred span is faded and the measured span is full strength; once the window is full nothing changes"
 
 ## Dashboard display `VIEW`
 
@@ -1585,6 +1586,14 @@ What the panels render and how unavailable values are drawn
   - log: 2026-12-11T07:57:37Z @kj added
   - log: 2026-12-11T07:57:38Z @kj owner chose the 200 ms floor on 2026-12-11, answering the review's deferred STALE finding
   - log: 2026-12-11T08:13:00Z @kj closed
+- [ ] `ACC-VIEW-242-CMD-LINE` **The popup's command sits on one line with a copy icon** - MEDIUM; in the process popup the command label, the copy control and the command share one line; the control is the copy icon the top bar already uses, not the word COPY; the popup is one line shorter; the concept is chosen from an artefact mockup
+  - related: ACC-VIEW-176-PROC-POPUP - the popup that holds the copyable command
+  - related: ACC-VIEW-182-COPY-JSON - the top bar copy icon to reuse
+  - test: open a process popup with a short and with a long command: label, icon and command sit on one line, a long command wraps under itself without moving the icon, the icon copies the full command, and the popup is one line shorter than before
+  - test-tags: E2E
+  - mechanism: 2026-12-11T08:24:49Z @kj to be chosen by the owner from the artefact concept
+  - log: 2026-12-11T08:24:49Z @kj added
+  - log: 2026-12-11T08:24:50Z @kj owner 2026-12-11: the command label, COPY button and command take two lines (screenshot of PID 918 fish); make it one line with the existing copy icon; concept via /artefact
 
 ## Layout and density `LAYOUT`
 
