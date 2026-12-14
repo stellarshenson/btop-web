@@ -30,18 +30,89 @@ GPU_PID, PLAIN_PID = "500", "501"
 
 # The focused element's id, or its tag.
 FOCUS = "() => document.activeElement.id || document.activeElement.tagName"
-# Every plot the popup's rectangle meets, outside the popup.
-OVERLAPS = """() => {
-  const box = document.getElementById('proc-detail').getBoundingClientRect();
-  const hit = [];
-  for (const chart of document.querySelectorAll('[data-chart]')) {
-    if (chart.closest('#proc-detail')) continue;
-    const r = chart.getBoundingClientRect();
-    if (r.width && r.height && r.left < box.right && box.left < r.right && r.top < box.bottom && box.top < r.bottom) {
-      hit.push(chart.getAttribute('data-chart'));
+# DEF-VIEW-162-POPUP-FIT: the popup's fitted rectangle against main.page's
+# content box, its body's scroll, the page's scroll, every fact and plot
+# inside the body's client rectangle, and the command line fully visible.
+FIT = """() => {
+  const detail = document.getElementById('proc-detail');
+  const body = document.getElementById('proc-detail-body');
+  const page = document.querySelector('main.page');
+  const style = getComputedStyle(page);
+  const corner = page.getBoundingClientRect();
+  const view = {
+    left: corner.left + parseFloat(style.paddingLeft),
+    top: corner.top + parseFloat(style.paddingTop),
+    right: corner.right - parseFloat(style.paddingRight),
+    bottom: corner.bottom - parseFloat(style.paddingBottom),
+  };
+  const box = detail.getBoundingClientRect();
+  const bodyBox = body.getBoundingClientRect();
+  const visible = (r) =>
+    r.left >= bodyBox.left - 1 && r.right <= bodyBox.left + body.clientWidth + 1 &&
+    r.top >= bodyBox.top - 1 && r.bottom <= bodyBox.top + body.clientHeight + 1;
+  const escaped = [...document.querySelectorAll('.pd-fact, .pd-plot')]
+    .filter((el) => !visible(el.getBoundingClientRect()))
+    .map((el) => el.className);
+  const plots = [...document.querySelectorAll('.pd-plot .net-plot')].map((el) => {
+    const r = el.getBoundingClientRect();
+    return [r.width, r.height];
+  });
+  const labels = [...document.querySelectorAll('.pd-plot .plot-scale > span')].flatMap((el) => {
+    const style = getComputedStyle(el);
+    const r = el.getBoundingClientRect();
+    if (style.display === 'none' || style.visibility === 'hidden' || r.width === 0 || r.height === 0) return [];
+    return [{ name: el.closest('.pd-plot').querySelector('.pd-label').textContent, text: el.textContent, box: r }];
+  });
+  const overlaps = [];
+  for (let i = 0; i < labels.length; i += 1) {
+    for (let j = i + 1; j < labels.length; j += 1) {
+      const a = labels[i].box, b = labels[j].box;
+      if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) {
+        overlaps.push(`${labels[i].name} ${labels[i].text} / ${labels[j].name} ${labels[j].text}`);
+      }
     }
   }
-  return hit;
+  return {
+    page: { left: view.left, top: view.top, width: view.right - view.left, height: view.bottom - view.top },
+    popup: { left: box.left, top: box.top, width: box.width, height: box.height },
+    bodyClient: body.clientHeight,
+    bodyScroll: body.scrollHeight,
+    bodyClientWidth: body.clientWidth,
+    bodyScrollWidth: body.scrollWidth,
+    pageScroll: document.documentElement.scrollHeight,
+    viewport: innerHeight,
+    escaped,
+    cmd: visible(document.querySelector('.pd-cmd').getBoundingClientRect()),
+    plots,
+    overlaps,
+  };
+}"""
+# Hold the slow pass's body fetch, so an injected command stays on screen.
+HOLD_FETCH = """() => {
+  const original = window.fetch.bind(window);
+  window.fetch = (url, options) => String(url).startsWith('proc/') ? new Promise(() => {}) : original(url, options);
+  window.releaseFetch = () => { window.fetch = original; };
+}"""
+RESUME_FETCH = "() => { window.releaseFetch && window.releaseFetch(); }"
+SET_COMMAND = "(text) => { document.querySelector('.pd-cmd').textContent = text; }"
+# The command's computed font size and the size of a hidden probe carrying
+# the given design token.
+CMD_SIZE = """(token) => {
+  const cmd = document.querySelector('.pd-cmd');
+  const probe = document.createElement('span');
+  probe.style.cssText = `position:absolute;visibility:hidden;font-size:var(${token})`;
+  document.body.appendChild(probe);
+  const expected = parseFloat(getComputedStyle(probe).fontSize);
+  probe.remove();
+  return { cmd: parseFloat(getComputedStyle(cmd).fontSize), expected };
+}"""
+CLONE_PLOTS = """(count) => {
+  const plots = document.querySelector('.pd-plots');
+  while (plots.children.length < count) plots.appendChild(plots.lastElementChild.cloneNode(true));
+}"""
+TRIM_PLOTS = """(count) => {
+  const plots = document.querySelector('.pd-plots');
+  while (plots.children.length > count) plots.lastElementChild.remove();
 }"""
 # Per popup plot over the given ms: the frames, the largest move right between
 # two frames and the travel left, all from the left end of the curve, and the
@@ -138,6 +209,80 @@ STALE_WORD = """() => {
 }"""
 
 
+def long_argument_command():
+    """2897 characters of space-separated 63-character arguments."""
+    tokens = ["/usr/bin/python3"] + ["--argument-" + "x" * 52] * 46
+    text = " ".join(tokens)[:2897]
+    assert len(text) == 2897
+    return text
+
+
+def multiline_command():
+    """A 2897-byte, 28-newline host-shaped bash -c command: a 1366-character
+    option-padded header line, nine long shell lines and 19 short control
+    lines with newlines and repeated spaces."""
+    options = " ".join(f"--option-{index:02d}=value{index:02d}" for index in range(1, 66))
+    header = f"bash -c 'set -euo pipefail;  exec /usr/local/bin/render {options} --out=/tmp"
+    long_lines = []
+    for index, length in enumerate((150, 151, 152, 155, 158, 160, 163, 165, 168), 1):
+        head = f"    printf \"%s  %s\\n\" \"cmd-{index:02d}\"  \""
+        tail = "\"  >> /tmp/render.log"
+        body = "/data/scenes/long-path-segment" * 8
+        long_lines.append(head + body[: length - len(head) - len(tail)] + tail)
+    short_lines = [
+        ";;", "*)", "esac", "done", "fi", "then", "else", "do",
+        "  )", "  ;;", "  fi", "  done", "  esac", "  else", "  then",
+        "  do", "  :", "  true", "  exit 0'",
+    ]
+    text = header + "\n" + "\n".join(long_lines + short_lines)
+    assert len(header) == 1366 and len(short_lines) == 19
+    assert all(len(line) == length for line, length in zip(long_lines, (150, 151, 152, 155, 158, 160, 163, 165, 168)))
+    assert len(text) == 2897 and len(text.encode()) == 2897
+    assert text.count("\n") == 28 and "  " in text
+    return text
+
+
+def long_path_command():
+    """A 2897-char, 28-newline long-path command in the fixture's --scene
+    form: 12 lines of `  render --scene=<205-char path>` (222 chars) plus 17
+    short shell lines."""
+    path = "/data/scenes/" + "long-path-segment/" * 9 + "long-path-seg1/tail-marker.usd"
+    assert len(path) == 205
+    long_lines = ["  render --scene=" + path] * 12
+    short_lines = [
+        "  set -euo pipefail",
+        "  for f in \"$@\"; do",
+        "    test -f \"$f\"",
+        "    || exit 1",
+        "    render --scene=$f",
+        "    printf done",
+        "  done",
+        "  if [ $? -ne 0 ];",
+        "    exit 1",
+        "  fi",
+        "  exit 0",
+        "  # scene ok",
+        "  :",
+        "  true",
+        "  echo ready",
+        "  set +e",
+        "  echo finished",
+    ]
+    text = "\n".join(long_lines + short_lines)
+    assert all(len(line) == 222 for line in long_lines) and len(short_lines) == 17
+    assert len(text) == 2897 and len(text.encode()) == 2897
+    assert text.count("\n") == 28
+    return text
+
+
+COMMAND_SHAPES = {
+    "long-argument": long_argument_command(),
+    "multiline": multiline_command(),
+    "long-path": long_path_command(),
+    "single-token": "x" * 5000,
+}
+
+
 def row(page, pid):
     return page.locator("#proc-body tr", has=page.locator(f'td:first-child:has(span:text-is("{pid}"))'))
 
@@ -168,6 +313,7 @@ def main():
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
         page = browser.new_page(viewport={"width": 1440, "height": 900})
+        page.context.grant_permissions(["clipboard-read", "clipboard-write"])
         page.add_init_script("document.addEventListener('htmx:sseOpen', (event) => { window.stream = event.detail.source; })")
         page.goto(URL, wait_until="load")
         page.wait_for_selector(f'#proc-body td:first-child:has(span:text-is("{GPU_PID}"))', timeout=20000)
@@ -187,11 +333,32 @@ def main():
         assert page.evaluate(FOCUS) == "proc-detail-close", "focus did not move into the popup"
         assert scrim_shown(page), "the popup did not dim the dashboard"
         assert page.evaluate("document.elementFromPoint(720, 12).id") == "config-scrim", "the top bar is not dimmed"
-        overlaps = page.evaluate(OVERLAPS)
-        assert not overlaps, f"the popup covers {overlaps}"
         # The first body draws each plot's curve.
         for chart in ("cpu", "mem", "gpu"):
             page.wait_for_selector(f'[data-chart="proc-detail-{chart}"] path.line', state="attached", timeout=10000)
+        # DEF-VIEW-162-POPUP-FIT: the popup fills the page's content width and
+        # the dashboard height below the top bar, and every fact, plot and the
+        # command line fit inside its body without scrolling, with landscape plots.
+        def assert_fit_and_landscape():
+            fit = page.evaluate(FIT)
+            assert abs(fit["popup"]["left"] - fit["page"]["left"]) <= 1 and abs(fit["popup"]["top"] - fit["page"]["top"]) <= 1, f"the popup does not start at the page's content box: {fit}"
+            assert abs(fit["popup"]["width"] - fit["page"]["width"]) <= 1, f"the popup does not fill the page's width: {fit}"
+            assert abs(fit["popup"]["height"] - fit["page"]["height"]) <= 1, f"the popup does not fill the dashboard height: {fit}"
+            assert fit["bodyScroll"] <= fit["bodyClient"] + 1, f"the popup body scrolls: {fit}"
+            assert fit["bodyScrollWidth"] <= fit["bodyClientWidth"] + 1, f"the popup body scrolls sideways: {fit}"
+            assert fit["pageScroll"] <= fit["viewport"] + 1, f"the page scrolls: {fit}"
+            assert not fit["escaped"], f"a fact or plot leaves the popup body: {fit['escaped']}"
+            assert fit["cmd"], f"the command line is not fully visible: {fit}"
+            boxes = fit["plots"]
+            assert boxes and all(w > h for w, h in boxes), f"a popup plot is not landscape: {boxes}"
+            assert all(h >= 24 for _, h in boxes), f"a popup plot is shorter than 24px: {boxes}"
+            assert not fit["overlaps"], f"popup scale labels overlap: {fit['overlaps']}"
+
+        assert_fit_and_landscape()
+        page.set_viewport_size({"width": 857, "height": 713})
+        page.evaluate("() => new Promise(requestAnimationFrame)")
+        assert_fit_and_landscape()
+        page.set_viewport_size({"width": 1440, "height": 900})
         command = page.inner_text(".pd-cmd")
         assert "tail-marker.usd" in command and len(command) > 1000, "the command line is clipped"
         assert "<b>night</b>" in command, "the command line is not escaped text"
@@ -203,6 +370,63 @@ def main():
         page.click(".pd-copy")
         page.wait_for_selector(".pd-copy.copied", timeout=2000)
         page.wait_for_selector(".pd-copy:not(.copied)", timeout=2000)
+
+        # DEF-VIEW-162-POPUP-FIT: the command shapes fit and render verbatim at
+        # the named no-scroll viewports 857x713 and 1440x900, the fixture fits
+        # at 390x844, and the multiline command's copy keeps its newlines.
+        fixture = page.evaluate("document.querySelector('.pd-cmd').textContent")
+        cases = (
+            (857, 713, ("long-argument", "multiline", "long-path", "single-token")),
+            (1440, 900, ("long-argument", "multiline", "long-path", "single-token")),
+            (1024, 900, ("long-argument", "multiline", "long-path", "single-token")),
+            (1440, 760, ("long-argument", "multiline", "long-path", "single-token")),
+            (390, 844, ("fixture",)),
+        )
+        command_sizes = {
+            (857, 713): "--fs-9",
+            (1024, 900): "--fs-9",
+            (1440, 760): "--fs-9",
+            (1440, 900): "--fs-11",
+        }
+
+        def set_command(text):
+            page.evaluate(SET_COMMAND, text)
+            page.evaluate("() => new Promise(requestAnimationFrame)")
+
+        def assert_copy_matches(text):
+            assert page.evaluate("document.querySelector('.pd-cmd').textContent") == text, "the command changed before copying"
+            page.click(".pd-copy")
+            page.wait_for_selector(".pd-copy.copied", timeout=2000)
+            copied = page.evaluate("navigator.clipboard.readText()")
+            assert copied == text, f"the copied command differs: {len(copied)} vs {len(text)} chars"
+            page.wait_for_selector(".pd-copy:not(.copied)", timeout=2000)
+
+        def check_command_cases(copy_multiline):
+            for width, height, shapes in cases:
+                page.set_viewport_size({"width": width, "height": height})
+                page.evaluate("() => new Promise(requestAnimationFrame)")
+                if (width, height) in command_sizes:
+                    token = command_sizes[(width, height)]
+                    sizes = page.evaluate(CMD_SIZE, token)
+                    assert abs(sizes["cmd"] - sizes["expected"]) < 0.05, f"at {width}x{height} the command is {sizes['cmd']}px, not var({token}) {sizes['expected']}px"
+                for shape in shapes:
+                    text = fixture if shape == "fixture" else COMMAND_SHAPES[shape]
+                    set_command(text)
+                    assert page.evaluate("document.querySelector('.pd-cmd').innerText") == text, f"the rendered {shape} command differs"
+                    assert_fit_and_landscape()
+                    if copy_multiline and shape == "multiline" and width in (857, 1440):
+                        assert_copy_matches(text)
+
+        page.evaluate(HOLD_FETCH)
+        check_command_cases(True)
+        # Five plots use two columns: each chart stays at least 24px tall with
+        # clear scale labels at 857x713, 1440x900 and 390x844.
+        page.evaluate(CLONE_PLOTS, 5)
+        check_command_cases(False)
+        page.evaluate(TRIM_PLOTS, 3)
+        page.set_viewport_size({"width": 1440, "height": 900})
+        set_command(fixture)
+        page.evaluate(RESUME_FETCH)
 
         page.keyboard.press("Escape")
         assert page.locator("#proc-detail").is_hidden(), "Escape did not close it"
@@ -238,11 +462,13 @@ def main():
         assert not scrim_shown(page), "a click outside left the scrim"
         focus_on_body(page)
 
-        # The scrim covers the other rows: a click on one closes the popup.
+        # The popup covers the table, so a click inside it, where another row
+        # would be, keeps it open.
         open_popup(page, GPU_PID)
         cell = row(page, PLAIN_PID).locator("td").last.bounding_box()
         page.mouse.click(cell["x"] + cell["width"] / 2, cell["y"] + cell["height"] / 2)
-        assert page.locator("#proc-detail").is_hidden(), "a click on another row did not close the popup"
+        assert page.locator("#proc-detail").is_visible(), "a click inside the popup closed it"
+        page.keyboard.press("Escape")
 
         # CONFIG reached with the popup open closes the popup; the popover keeps the scrim.
         open_popup(page, GPU_PID)
@@ -275,6 +501,29 @@ def main():
         assert page.locator('[data-chart="proc-detail-gpu"]').count() == 0, "a GPU plot without a GPU"
         assert page.evaluate("document.documentElement.scrollHeight <= innerHeight"), "the page scrolls"
         page.keyboard.press("Escape")
+
+        # A process whose command line is unavailable keeps its label and loses
+        # the copy chip, so the popup cannot copy the word unavailable.
+        def without_command(route):
+            response = route.fetch()
+            body = response.text()
+            head = '<div class="pd-command-head">'
+            start = body.index(head) + len(head)
+            end = body.index("</div>", start)
+            body = body[:start] + '<span class="pd-label">command</span>' + body[end:]
+            code = '<code class="pd-cmd">'
+            start = body.index(code) + len(code)
+            end = body.index("</code>", start)
+            body = body[:start] + "unavailable" + body[end:]
+            route.fulfill(status=response.status, content_type="text/html", body=body)
+
+        page.route(re.compile(r"/proc/501"), without_command)
+        open_popup(page, PLAIN_PID)
+        assert page.inner_text(".pd-cmd") == "unavailable", "the command is not unavailable"
+        assert page.locator(".pd-command .pd-label").inner_text() == "command", "the command label is missing"
+        assert page.locator(".pd-copy").count() == 0, "an unavailable command offers the copy chip"
+        page.keyboard.press("Escape")
+        page.unroute(re.compile(r"/proc/501"))
 
         delays = itertools.cycle((100, 500, 300))
 

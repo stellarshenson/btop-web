@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.0.12] - 2026-12-14
+
+### Changed
+
+- The process popup fills the page content box below the top bar, lays plots in full-width rows with two columns for four or more plots and a 64 px row floor, and wraps the command verbatim with a compact `var(--fs-9)` rule at viewports at most 1200 px wide or 850 px tall (DEF-VIEW-162)
+- Dependencies updated: autocfg 1.5.2, mio 1.2.6, rustls 0.23.49, socket2 0.6.7, tokio 1.54.2, tracing-attributes 0.1.32, tracing-core 0.1.37
+
+### Fixed
+
+- The process popup shows every fact, plot and the full command without internal scrolling at 1440x900 and 857x713 (DEF-VIEW-162)
+- The command copy chip is hidden when the process has no readable command line (DEF-VIEW-162)
+
 ## [1.0.11] - 2026-12-11
 
 ### Changed

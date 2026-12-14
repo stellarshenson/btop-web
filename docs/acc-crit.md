@@ -661,6 +661,7 @@ Line graphs, sparklines and history charts: interpolation, marks and scale
   - log: 2026-10-26T15:01:47Z @kj 2026-10-26 scope: a gauge readout may sit in the arc's empty centre (ACC-GRAPH-38-GAUGE-TICKS); time-series plots keep no text over them
   - log: 2026-10-26T15:01:52Z @kj correction: the gauge criterion is ACC-GRAPH-42-GAUGE-TICKS; the previous log named ACC-GRAPH-38 in error
   - log: 2026-10-28T10:10:23Z @kj overridden-by ACC-GRAPH-73-STAT-OVERLAY removed - override removed, ACC-GRAPH-73 rejected
+  - log: 2026-12-14T11:09:28Z @kj scope note: the process details popup is a modal over the dashboard panels by the owner's 2026-12-14 request (DEF-VIEW-162-POPUP-FIT); this criterion governs labels and readouts over a single chart
 - [x] `ACC-GRAPH-38-TEMPORAL` **Temporal smoothing on every graph** - HIGH; Every time-series graph and sparkline plots an exponentially smoothed series, time constant 1 s, applied to the samples before the PCHIP curve; readout numbers stay btop's raw values; owner asked 2026-10-26
   - evidence: wf_c29f79db-a67 verify-2 gate 11: EMA step tests pass in make ci; live plotted point equals EMA of raw readouts within 0.019 over 77 frames; tmp/workflows/btop-web-implement05/checkpoints/verify-2.json
   - test: unit-test the smoothing on a step input (63 percent of the step after 1 s); compare a plotted path with the raw series on a noisy fixture
@@ -1264,6 +1265,7 @@ What the panels render and how unavailable values are drawn
   - log: 2026-10-30T17:45:12Z @kj b6-verify: all gates pass except that the GPU plot follows the whole device. Accepted, since it is labelled device load and invents nothing. Stays open until checked by screenshot in the owner's conditions after deploy.
   - log: 2026-10-30T18:03:11Z @kj closed
   - log: 2026-10-31T14:15:52Z @kj mechanism overridden; reason: Rings no longer start when the popup opens (DEF-GRAPH-129).
+  - log: 2026-12-14T13:56:01Z @kj adversarial review SHIP for popup-fit: popup fills content box; .pd-cmd word-break + var(--fs-9) compact rule at width <=1200 or height <=850; plots grid; 28-newline host shapes fit at 1440x900 and 857x713
 - [-] `ACC-VIEW-177-FILTER-INPUT` **Filter box uses the house input design** - MEDIUM; the filter box is a house input: 1 px border, 2 px radius, 12 percent accent tint, uppercase FILTER placeholder, no browser search decoration, accent border when focused or holding text, 18 px tall and aligned in the Processes header; typed text keeps its case
   - overridden-by: DEF-VIEW-108-FILTER-FRAME
   - overridden-by: ACC-VIEW-187-FILTER-SEGMENT

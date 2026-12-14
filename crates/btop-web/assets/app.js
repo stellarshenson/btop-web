@@ -3641,12 +3641,12 @@
   /* ---------- process popup (ACC-VIEW-176-PROC-POPUP) ---------- */
 
   // A click on a row opens that process's popup.
-  // The server renders the body; this code places the box and asks for a new
-  // body once per slow pass, and the sampler stays the only reader. The box
-  // covers the table up to the Cpu% column, so it hides rows and no plot
-  // (ACC-GRAPH-24-UNOBSCURED). The header and its close chip stay in the page,
-  // so a new body never takes the focus; the command block is replaced only
-  // when its text changes, so a selection in it survives.
+  // The server renders the body; this code asks for a new body once per slow
+  // pass, and the sampler stays the only reader. The popup is modal and app.css
+  // sizes it to the dashboard area below the top bar, so it covers the panels
+  // behind it. The header and its close chip stay in the page, so a new body
+  // never takes the focus; the command block is replaced only when its text
+  // changes, so a selection in it survives.
   var detail = document.getElementById("proc-detail");
   var detailBody = document.getElementById("proc-detail-body");
   var detailState = document.getElementById("proc-detail-state");
@@ -3655,17 +3655,6 @@
   var detailClose = document.getElementById("proc-detail-close");
   var detailPid = null;
   var detailBusy = false;
-
-  function placeDetail() {
-    if (detailPid === null) return;
-    var box = procWrap.getBoundingClientRect();
-    var cpu = procWrap.querySelectorAll("thead th")[6];
-    var right = cpu && cpu.offsetWidth > 0 ? cpu.getBoundingClientRect().left : box.right;
-    detail.style.left = box.left + "px";
-    detail.style.top = box.top + "px";
-    detail.style.width = right - box.left + "px";
-    detail.style.height = box.height + "px";
-  }
 
   // ACC-VIEW-209-POPUP-STALE: the page's stale state shows in the state slot;
   // Process Ended outranks it.
@@ -3753,7 +3742,6 @@
     paintDetailStale();
     detail.hidden = false;
     syncScrim();
-    placeDetail();
     detailClose.focus();
     askDetail();
   }
@@ -3799,7 +3787,6 @@
           if (copyStatus) copyStatus.textContent = "Copy failed";
         });
     });
-    window.addEventListener("resize", placeDetail);
   }
 
   /* ---------- process column menu (ACC-VIEW-140-COLUMN-MENU) ---------- */
@@ -3961,7 +3948,6 @@
   if (procPanel && procWrap) {
     new ResizeObserver(function () {
       fitProc();
-      placeDetail();
     }).observe(procPanel);
   }
 

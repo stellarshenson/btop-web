@@ -210,8 +210,8 @@
     {
       "type": "library",
       "name": "autocfg",
-      "version": "1.5.1",
-      "purl": "pkg:cargo/autocfg@1.5.1",
+      "version": "1.5.2",
+      "purl": "pkg:cargo/autocfg@1.5.2",
       "licenses": [
         {
           "expression": "Apache-2.0 OR MIT"
@@ -337,8 +337,8 @@
     {
       "type": "application",
       "name": "btop-web",
-      "version": "1.0.11",
-      "purl": "pkg:cargo/btop-web@1.0.11",
+      "version": "1.0.12",
+      "purl": "pkg:cargo/btop-web@1.0.12",
       "licenses": [
         {
           "license": {
@@ -1187,8 +1187,8 @@
     {
       "type": "library",
       "name": "mio",
-      "version": "1.2.5",
-      "purl": "pkg:cargo/mio@1.2.5",
+      "version": "1.2.6",
+      "purl": "pkg:cargo/mio@1.2.6",
       "licenses": [
         {
           "license": {
@@ -1711,8 +1711,8 @@
     {
       "type": "library",
       "name": "rustls",
-      "version": "0.23.48",
-      "purl": "pkg:cargo/rustls@0.23.48",
+      "version": "0.23.49",
+      "purl": "pkg:cargo/rustls@0.23.49",
       "licenses": [
         {
           "expression": "Apache-2.0 OR ISC OR MIT"
@@ -1961,8 +1961,8 @@
     {
       "type": "library",
       "name": "socket2",
-      "version": "0.6.5",
-      "purl": "pkg:cargo/socket2@0.6.5",
+      "version": "0.6.7",
+      "purl": "pkg:cargo/socket2@0.6.7",
       "licenses": [
         {
           "expression": "MIT OR Apache-2.0"
@@ -2167,8 +2167,8 @@
     {
       "type": "library",
       "name": "tokio",
-      "version": "1.54.1",
-      "purl": "pkg:cargo/tokio@1.54.1",
+      "version": "1.54.2",
+      "purl": "pkg:cargo/tokio@1.54.2",
       "licenses": [
         {
           "license": {
@@ -2282,8 +2282,8 @@
     {
       "type": "library",
       "name": "tracing-attributes",
-      "version": "0.1.31",
-      "purl": "pkg:cargo/tracing-attributes@0.1.31",
+      "version": "0.1.32",
+      "purl": "pkg:cargo/tracing-attributes@0.1.32",
       "licenses": [
         {
           "license": {
@@ -2295,8 +2295,8 @@
     {
       "type": "library",
       "name": "tracing-core",
-      "version": "0.1.36",
-      "purl": "pkg:cargo/tracing-core@0.1.36",
+      "version": "0.1.37",
+      "purl": "pkg:cargo/tracing-core@0.1.37",
       "licenses": [
         {
           "license": {

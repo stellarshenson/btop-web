@@ -2875,15 +2875,18 @@ select.opt.cfg-in:where(:not(:disabled)) {
   display: none;
 }
 
-/* ACC-VIEW-176-PROC-POPUP: a panel over the process table up to the Cpu%
-   column, placed by app.js, so it covers no plot (ACC-GRAPH-24-UNOBSCURED). It
-   scrolls inside itself when the table is shorter than its body, so it never
-   adds page scroll. Each fact holds its own grid cell and each plot value
-   reserves its widest form, so a changing value moves nothing beside it
-   (ACC-LAYOUT-74-RESERVED-WIDTH). ACC-VIEW-199-POPUP-DIM: it sits above the
-   scrim, below the config popover and the tooltip. */
+/* ACC-VIEW-176-PROC-POPUP: the popup is modal and fills the dashboard area
+   below the top bar, so it covers the panels behind it and spans the page's
+   content width; the top bar stays visible and the scrim dims it. It scrolls
+   inside itself when the facts, plots and the command together are taller
+   than the area, so it never adds page scroll. Each fact holds its own grid
+   cell and each plot value reserves its widest form, so a changing value
+   moves nothing beside it (ACC-LAYOUT-74-RESERVED-WIDTH).
+   ACC-VIEW-199-POPUP-DIM: it sits above the scrim, below the config popover
+   and the tooltip. */
 .proc-detail {
   position: fixed;
+  inset: calc(var(--bar-h) + var(--pad)) var(--pad) var(--pad);
   z-index: 36;
 }
 
@@ -2975,9 +2978,16 @@ select.opt.cfg-in:where(:not(:disabled)) {
 .pd-plots {
   flex: 1 0 auto;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-  grid-auto-rows: minmax(84px, 1fr);
+  grid-template-columns: 1fr;
+  grid-auto-rows: minmax(64px, 1fr);
   gap: 6px 10px;
+}
+
+/* The 64px row floor holds the plot head, axis and margins plus about 24px of
+   chart; four or more plots take two columns so five plots fit beside a long
+   command while the rows share the popup height. */
+.pd-plots:has(> .pd-plot:nth-child(4)) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .pd-plot {
@@ -3050,7 +3060,37 @@ select.opt.cfg-in:where(:not(:disabled)) {
   font-size: var(--fs-11);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  word-break: break-all;
   user-select: text;
+}
+
+/* The compact command token, --fs-9 on one line height, and 4px vertical
+   spacing, when the viewport is at most 1200px wide or 850px tall, where the
+   full --fs-11 command overflows the popup body. Measured with Playwright on
+   the proc-gpu fixture, 3 and 5 plots, and the fixture, 2897-char,
+   28-newline host-shaped, 28-newline long-path and 5000-byte commands:
+   break-all holds the 28-newline shapes to at most 48 lines at 857x713 (47
+   host-shaped, 41 long-path), 41 for the long-path shape at 1440x900, and 35
+   for the host-shaped command at 1440x900; the 48-line worst case leaves
+   4.3px vertical spare at 857x713. */
+@media (max-width: 1200px), (max-height: 850px) {
+  .pd-body {
+    padding: 4px 8px;
+    gap: 4px;
+  }
+
+  .pd-live {
+    gap: 4px;
+  }
+
+  .pd-plots {
+    gap: 4px 10px;
+  }
+
+  .pd-cmd {
+    font-size: var(--fs-9);
+    line-height: 1;
+  }
 }
 
 /* config popover: the only theme, mode, GPU, pause and layout controls, and

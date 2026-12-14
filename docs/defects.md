@@ -677,6 +677,19 @@ What the panels render and how an unavailable value is drawn
   - test-tags: FUNCTIONAL
   - log: 2026-11-06T21:00:21Z @kj added; reason: the two causes, raw value and moving format, both shape the fix
   - log: 2026-11-06T23:11:36Z @kj closed
+- [x] `DEF-VIEW-162-POPUP-FIT` **process details popup scrolls instead of fitting all information** - MAJOR; the process details popup scrolls internally, so the command row and lower fields are not visible with the rest; make the popup taller and fill the width; `crates/btop-web/assets/app.js`, `crates/btop-web/assets/app.css`, `crates/btop-web/templates/partials/proc_detail.html`
+  - evidence: make ci 440 passed, make test-client 6 passed; proc_popup_opens_with_the_pid_and_closes_on_escape asserts popup fit 1440x900 (body 830/830) and 857x713 (body 655/655) with landscape plots and visible command; review confirm SHIP
+  - root-cause: 2026-12-14T11:09:27Z @kj placeDetail() sized the fixed dialog from procWrap, the process table scroller in the short bottom band, and capped its width at the Cpu% column, so .pd-body with overflow auto scrolled the facts, plots and command
+  - related: ACC-VIEW-176-PROC-POPUP
+  - repro: 857x713 CSS viewport (owner screenshot 1715x1426 at DPR 2), open a process row: the old popup body is 201 px against 385 px of content and scrolls; target 1440x900 must show every field with no scroll
+  - test-tags: E2E, FUNCTIONAL
+  - log: 2026-12-14T10:12:26Z @kj added
+  - log: 2026-12-14T10:12:27Z @kj reported: "the process details must fit all information without scrolling; we can make it taller and wider (fill width)" - screenshot paste-20261214-105854.png
+  - log: 2026-12-14T10:16:49Z @kj fix workflow launched: run wf_9d50e60c-bd0, script tmp/workflows/popup-fit/run.js, executors Opus 5.5
+  - log: 2026-12-14T11:09:27Z @kj edited text "the process details popup scrolls internally, so the command row and lower fields are not visible with the rest; make the popup taller and fill the width; cause under investigation; `crates/btop-web/templates/partials/proc_detail.html`, `crates/btop-web/assets/app.css`" -> "MAJOR; the process details popup scrolls internally, so the command row and lower fields are not visible with the rest; make the popup taller and fill the width; `crates/btop-web/assets/app.js`, `crates/btop-web/assets/app.css`, `crates/btop-web/templates/partials/proc_detail.html`"; repro "1440x900 page, open a process row: the popup has an internal scrollbar and the command row sits below the fold" -> "857x713 CSS viewport (owner screenshot 1715x1426 at DPR 2), open a process row: the old popup body is 201 px against 385 px of content and scrolls; target 1440x900 must show every field with no scroll"
+  - log: 2026-12-14T11:09:28Z @kj deferred MINOR boundary findings from review confirm: 5 plots with 2897-char command at 857x713 leaves charts 791x15.8 and overlapping scale labels while the body still fits 655/655; 2 plots at 857x1800 is portrait; 857-899px hides the mid scale label
+  - log: 2026-12-14T11:09:28Z @kj closed
+  - log: 2026-12-14T13:56:01Z @kj adversarial review SHIP after 3 rounds: word-break + 1200/850 compact rule with 4px spacing, 28-newline tests, notes revert; round 3 clean, 2 out-of-bar MINOR; make ci 441 passed, test-client 6
 
 ## Process collection `PROC`
 

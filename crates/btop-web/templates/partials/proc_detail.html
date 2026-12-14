@@ -39,6 +39,6 @@
   </div>
 </div>
 <div class="pd-command">
-  <div class="pd-command-head"><span class="pd-label">command</span><button type="button" class="chip chip-copy pd-copy" aria-label="Copy command" data-tip="Copy command"><svg class="copy-icon" viewBox="0 0 12 12" aria-hidden="true"><rect class="copy-sheet" x="1.5" y="3.5" width="6" height="7" rx="1"></rect><rect class="copy-sheet" x="4.5" y="1.5" width="6" height="7" rx="1"></rect><path class="copy-check" d="M2.2 6.3l2.4 2.4 5-5.2"></path></svg></button></div>
+  <div class="pd-command-head"><span class="pd-label">command</span>{% if detail.command.is_some() %}<button type="button" class="chip chip-copy pd-copy" aria-label="Copy command" data-tip="Copy command"><svg class="copy-icon" viewBox="0 0 12 12" aria-hidden="true"><rect class="copy-sheet" x="1.5" y="3.5" width="6" height="7" rx="1"></rect><rect class="copy-sheet" x="4.5" y="1.5" width="6" height="7" rx="1"></rect><path class="copy-check" d="M2.2 6.3l2.4 2.4 5-5.2"></path></svg></button>{% endif %}</div>
   <code class="pd-cmd">{% if let Some(command) = detail.command %}{{ command }}{% else %}unavailable{% endif %}</code>
 </div>

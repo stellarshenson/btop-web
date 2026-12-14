@@ -5675,6 +5675,45 @@ async fn proc_detail_serves_one_process_from_the_recorded_tree() {
     );
 }
 
+/// The command row keeps its label but omits the copy chip when the process
+/// has no readable command line, so a kernel thread or denied cmdline cannot
+/// copy the word "unavailable".
+#[tokio::test]
+async fn proc_detail_omits_the_copy_chip_when_the_command_is_unavailable() {
+    let root = std::env::temp_dir().join(format!("btop-web-no-command-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let tree = root.join("proc");
+    copy_tree(&fixture("proc-gpu/proc"), &tree);
+    std::fs::remove_file(tree.join("500/cmdline")).expect("remove cmdline");
+    let mut config = Config::load(None).expect("config");
+    config.proc_root = tree.clone();
+    let snapshot = recorded_snapshot_with(tree.to_str().expect("utf-8 tree"), 3, config.clone());
+    let (_sender, receiver) = watch::channel(Some(Arc::new(Frame::new(snapshot))));
+    let mut state = AppState::new(receiver, true, false);
+    state.config = watch::Sender::new(config);
+    let app = btop_web::app(state);
+
+    let (code, _headers, body) = get(&app, "/proc/500").await;
+    assert_eq!(code, StatusCode::OK);
+    let html = String::from_utf8(body).expect("utf-8");
+    std::fs::remove_dir_all(&root).expect("cleanup");
+    let row = &html[html
+        .find(r#"<div class="pd-command">"#)
+        .expect("command row")..];
+    assert!(
+        row.contains(r#"<div class="pd-command-head"><span class="pd-label">command</span></div>"#),
+        "{html}"
+    );
+    assert!(
+        row.contains(r#"<code class="pd-cmd">unavailable</code>"#),
+        "{html}"
+    );
+    assert!(
+        !row.contains("pd-copy") && !row.contains("Copy command"),
+        "an unavailable command offered the copy chip: {row}"
+    );
+}
+
 /// ACC-VIEW-176-PROC-POPUP: the page carries the popup's frame, hidden, outside
 /// every swapped panel, and app.js and app.css carry its hooks.
 #[tokio::test]
